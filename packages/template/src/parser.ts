@@ -1,5 +1,5 @@
 import type { JSScanBoundaryContext, JSToken } from 'pure-expr'
-import { type CollectedScanTokens, collectScanTokens } from 'pure-expr/expr/embedded'
+import { type CollectedScanTokens, collectScanTokens } from 'pure-expr/embedded'
 
 // #region Template parser types
 

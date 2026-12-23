@@ -55,7 +55,7 @@ For custom pipelines, you can use `JSLexer`, `JSExpressionParser`, `JSEvaluator`
 `scanExpression(...)` reads one expression beginning at an absolute source offset and returns the AST together with its exact range, the first unconsumed offset, and why scanning stopped. The default `expression` profile follows the expression grammar. The `interpolation` profile additionally treats top-level commas, semicolons, postfix-looking `!`, and a dot without an immediately adjacent property name as host-text boundaries.
 
 ```ts
-import { scanExpression } from 'pure-expr/expr';
+import { scanExpression } from 'pure-expr';
 
 const source = 'You are $user.name, welcome!';
 const scanned = scanExpression(source, {
@@ -97,7 +97,7 @@ import {
   parseBindingPattern,
   parseIterationClause,
   scanBindingPattern,
-} from 'pure-expr/expr';
+} from 'pure-expr';
 
 parseBindingPattern('{ id: local, values: [first, ...rest] }');
 
@@ -135,7 +135,7 @@ Evaluation-specific options are covered in [Evaluation and safety](evaluation-an
 `tokenizeExpression(source)` is the simple high-level entry point. Use `JSLexer` when you need exact source spellings, a restricted number syntax, or custom tokens:
 
 ```ts
-import { JSLexer, type JSLexerRule } from 'pure-expr/expr';
+import { JSLexer, type JSLexerRule } from 'pure-expr';
 
 const wordOperators: readonly JSLexerRule[] = [{
   match: (source, position) =>

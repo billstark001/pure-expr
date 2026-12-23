@@ -4,9 +4,8 @@
     "noEmit": true,
     "paths": {
       "pure-expr": ["./packages/pure-expr/src/index.ts"],
-      "pure-expr/expr": ["./packages/pure-expr/src/index.ts"],
-      "pure-expr/expr/call-permission": ["./packages/pure-expr/src/call-permission.ts"],
-      "pure-expr/expr/embedded": ["./packages/pure-expr/src/embedded.ts"]
+      "pure-expr/call-permission": ["./packages/pure-expr/src/call-permission.ts"],
+      "pure-expr/embedded": ["./packages/pure-expr/src/embedded.ts"]
     }
   },
   "include": ["packages/*/src", "packages/*/tests", "vitest.config.ts"]

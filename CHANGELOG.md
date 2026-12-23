@@ -10,6 +10,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Moved `parseTemplate`, `compileTemplate`, `renderTemplate`, and their associated types to `@pure-expr/template`. The root entrypoint no longer exports these helpers and the `pure-expr/template` subpath has been removed. JavaScript template literals and tagged templates remain in `pure-expr`.
 
+### Deprecated
+
+The following imports still work and emit a deprecation warning when loaded. Only the module path needs to change.
+
+| Deprecated path | Replacement |
+| --- | --- |
+| `pure-expr/expr` | `pure-expr` |
+| `pure-expr/expr/call-permission` | `pure-expr/call-permission` |
+| `pure-expr/expr/embedded` | `pure-expr/embedded` |
+
 ## 0.4.0 - 2026-09-19
 
 ### Added

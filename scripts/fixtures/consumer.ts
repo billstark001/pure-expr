@@ -1,7 +1,7 @@
 import { compileTemplate, parseTemplate, renderTemplate } from '@pure-expr/template'
 import * as core from 'pure-expr'
-import { evaluate } from 'pure-expr/expr'
-import { defaultCallPermissionPolicy } from 'pure-expr/expr/call-permission'
+import { defaultCallPermissionPolicy } from 'pure-expr/call-permission'
+import { collectScanTokens } from 'pure-expr/embedded'
 
 for (const name of ['parseTemplate', 'compileTemplate', 'renderTemplate']) {
   if (name in core) throw new Error(`Unexpected pure-expr export: ${name}`)
@@ -21,7 +21,8 @@ const denied = renderTemplate(
 )
 if (
   denied.errors[0]?.kind !== 'eval' ||
-  evaluate('count + 1', env) !== 3 ||
+  core.evaluate('count + 1', env) !== 3 ||
+  collectScanTokens('count }}', {}).tokens[0]?.value !== 'count' ||
   parseTemplate(source).segments.length !== 2 ||
   compileTemplate(source, options).render(env).output !== 'Total 3' ||
   renderTemplate(source, env, { evalOptions: { maxAstNodes: 1 } }).errors[0]?.kind !== 'parse' ||

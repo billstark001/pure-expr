@@ -51,9 +51,12 @@ try {
     ['--strict', '--module', 'nodenext', 'consumer.mts', 'consumer.cts'],
     consumer,
   )
-  execFileSync(process.execPath, ['consumer.mjs'], consumer)
-  execFileSync(process.execPath, ['consumer.cjs'], consumer)
-  console.log('Packed ESM, CommonJS and TypeScript entrypoints passed.')
+  execFileSync(process.execPath, ['--throw-deprecation', 'consumer.mjs'], consumer)
+  execFileSync(process.execPath, ['--throw-deprecation', 'consumer.cjs'], consumer)
+
+  copyFileSync('scripts/fixtures/deprecated.mjs', join(cwd, 'deprecated.mjs'))
+  execFileSync(process.execPath, ['--no-warnings', 'deprecated.mjs'], consumer)
+  console.log('Packed entrypoints, declarations and deprecation warnings passed.')
 } finally {
   rmSync(cwd, { recursive: true, force: true })
 }

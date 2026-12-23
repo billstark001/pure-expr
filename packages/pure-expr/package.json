@@ -22,23 +22,35 @@
       "require": "./dist/cjs/index.js",
       "default": "./dist/esm/index.js"
     },
-    "./expr": {
-      "types": "./dist/types/index.d.ts",
-      "import": "./dist/esm/index.js",
-      "require": "./dist/cjs/index.js",
-      "default": "./dist/esm/index.js"
-    },
-    "./expr/call-permission": {
+    "./call-permission": {
       "types": "./dist/types/call-permission.d.ts",
       "import": "./dist/esm/call-permission.js",
       "require": "./dist/cjs/call-permission.js",
       "default": "./dist/esm/call-permission.js"
     },
-    "./expr/embedded": {
+    "./embedded": {
       "types": "./dist/types/embedded.d.ts",
       "import": "./dist/esm/embedded.js",
       "require": "./dist/cjs/embedded.js",
       "default": "./dist/esm/embedded.js"
+    },
+    "./expr": {
+      "types": "./dist/types/compat/expr.d.ts",
+      "import": "./dist/esm/compat/expr.js",
+      "require": "./dist/cjs/compat/expr.js",
+      "default": "./dist/esm/compat/expr.js"
+    },
+    "./expr/call-permission": {
+      "types": "./dist/types/compat/call-permission.d.ts",
+      "import": "./dist/esm/compat/call-permission.js",
+      "require": "./dist/cjs/compat/call-permission.js",
+      "default": "./dist/esm/compat/call-permission.js"
+    },
+    "./expr/embedded": {
+      "types": "./dist/types/compat/embedded.d.ts",
+      "import": "./dist/esm/compat/embedded.js",
+      "require": "./dist/cjs/compat/embedded.js",
+      "default": "./dist/esm/compat/embedded.js"
     },
     "./package.json": "./package.json"
   },
@@ -48,7 +60,10 @@
     "README.md",
     "LICENSE"
   ],
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/esm/compat/*.js",
+    "./dist/cjs/compat/*.js"
+  ],
   "engines": {
     "node": ">=18"
   },

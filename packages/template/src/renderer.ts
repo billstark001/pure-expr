@@ -12,7 +12,7 @@ import {
   parserOptionsForEvaluation,
   validateSourceLength,
   validateSyntaxBudget,
-} from 'pure-expr/expr/embedded'
+} from 'pure-expr/embedded'
 import {
   type ScannedTemplateExpressionSegment,
   type ScannedTemplateSegment,

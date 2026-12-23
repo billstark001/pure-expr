@@ -10,6 +10,12 @@ pnpm add pure-expr
 
 The package ships ESM and CommonJS entrypoints and targets modern runtimes.
 
+## Entry Points
+
+- `pure-expr` exports the expression APIs, lexer, parser, evaluator, and AST types.
+- `pure-expr/call-permission` exports `defaultCallPermissionPolicy`, also available from the root.
+- `pure-expr/embedded` provides token scanning and parser checks for expressions embedded in a larger source string.
+
 ## Basic Usage
 
 Use `evaluate` for a single expression.

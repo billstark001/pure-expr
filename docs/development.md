@@ -22,7 +22,7 @@ pnpm run ci
 
 ## Package Boundaries
 
-Keep the expression engine independent of the template renderer. The renderer imports the core API from `pure-expr` and uses `pure-expr/expr/embedded` to scan placeholder boundaries, reuse tokens, and enforce the same parser limits as standalone expressions.
+Keep the expression engine independent of the template renderer. The renderer imports the core API from `pure-expr` and uses `pure-expr/embedded` to scan placeholder boundaries, reuse tokens, and enforce the same parser limits as standalone expressions.
 
 Tests resolve these imports to workspace source files. The build keeps them as package imports so consumers share one expression engine. When building the template package from a clean checkout, use `pnpm --filter @pure-expr/template... run build` to build its core dependency first.
 
