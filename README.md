@@ -1,59 +1,50 @@
 # pure-expr
 
-pure-expr is an ESM-first TypeScript library for evaluating small JavaScript-like expressions against a controlled context and rendering text templates. It also exposes its lexer, parser, evaluator, and restricted ESTree AST types.
+This pnpm workspace contains two TypeScript packages. Both ship ESM, CommonJS, and type declarations.
 
-## Install
+| Package | Purpose | Guides |
+| --- | --- | --- |
+| [`pure-expr`](packages/pure-expr/README.md) | Parse, compile, and evaluate JavaScript-like expressions in a controlled context. | [Expressions](packages/pure-expr/docs/expressions.md) · [Evaluation and safety](packages/pure-expr/docs/evaluation-and-safety.md) |
+| [`@pure-expr/template`](packages/template/README.md) | Render text templates with brace or dollar interpolation. | [Templates](packages/template/docs/templates.md) |
+
+## Quick Start
+
+Install the packages you import. If you only render templates, `@pure-expr/template` brings in `pure-expr` as a dependency.
 
 ```sh
-pnpm add pure-expr
+pnpm add pure-expr @pure-expr/template
 ```
-
-The package ships ESM and CommonJS entrypoints and targets modern runtimes.
-
-## Basic Usage
-
-Evaluate an expression once:
 
 ```ts
 import { evaluate } from 'pure-expr';
+import { renderTemplate } from '@pure-expr/template';
 
-const total = evaluate('price * quantity', {
-  price: 12,
-  quantity: 3,
-});
-// 36
+const order = { price: 12, quantity: 3 };
+evaluate('price * quantity', order); // 36
+renderTemplate('Total: {{ price * quantity }}', order);
+// { output: 'Total: 36', errors: [] }
 ```
 
-Compile an expression when it will be evaluated repeatedly:
+Expressions are read-only by default. Function calls require permission. Read the [security and runtime limits](packages/pure-expr/docs/evaluation-and-safety.md#security-and-runtime-limits) before accepting user input.
 
-```ts
-import { compile } from 'pure-expr';
+## Migrating from pure-expr 0.4
 
-const greeting = compile('`Hello ${user.name}!`');
+Starting with `pure-expr` 0.5, import `parseTemplate`, `compileTemplate`, `renderTemplate`, and their associated types from `@pure-expr/template`. Both the old root exports and the `pure-expr/template` entrypoint have been removed.
 
-greeting.evaluate({ user: { name: 'Ada' } });
-// 'Hello Ada!'
+```diff
+-import { evaluate, renderTemplate } from 'pure-expr';
+-import { compileTemplate } from 'pure-expr/template';
++import { evaluate } from 'pure-expr';
++import { compileTemplate, renderTemplate } from '@pure-expr/template';
 ```
 
-Render a template:
+Template syntax and options are unchanged. JavaScript template literals and tagged templates remain part of the expression language in `pure-expr`.
 
-```ts
-import { renderTemplate } from 'pure-expr';
+## Development
 
-const result = renderTemplate('Hello {{ user.name }}!', {
-  user: { name: 'Grace' },
-});
-// { output: 'Hello Grace!', errors: [] }
-```
-
-Function calls are permission-gated, expressions are read-only by default, and this package is not a general-purpose JavaScript sandbox.
-
-## Documentation
-
-- [Expressions](docs/expressions.md) — syntax, parsing, scanning, ASTs, and the lexer
-- [Evaluation and safety](docs/evaluation-and-safety.md) — call permissions, context isolation, writes, budgets, and security limits
-- [Templates](docs/templates.md) — brace and dollar interpolation, parsing, rendering, and compilation
-- [Development and publishing](docs/development.md) — local checks, benchmarks, and release workflow
+- [Local checks, benchmarks, and publishing](docs/development.md)
+- [Core changelog](CHANGELOG.md)
+- [Template changelog](packages/template/CHANGELOG.md)
 
 ## License
 

@@ -95,7 +95,7 @@ Transaction commits restore earlier writes if a later `BindingStore.set` fails. 
 
 Identifier bindings support assignment and prefix/postfix update expressions such as `score++` and `--score`. Pass `allowMemberWrites: true` with `writes: 'commit'` to enable targets such as `object.value = 1`, `object.value += 1`, or `object.value++`.
 
-Member writes are rejected in `overlay` and `transaction` modes because mutating an object graph cannot be represented or rolled back by the binding store. Blocked prototype-related keys remain inaccessible. Lexical arrow parameters can be reassigned or updated without writing the root context. Template rendering supports `deny`, `overlay`, and `commit`; transaction mode is rejected because placeholders are evaluated separately.
+Member writes are rejected in `overlay` and `transaction` modes because mutating an object graph cannot be represented or rolled back by the binding store. Blocked prototype-related keys remain inaccessible. Lexical arrow parameters can be reassigned or updated without writing the root context.
 
 ## Security and Runtime Limits
 

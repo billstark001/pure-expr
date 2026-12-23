@@ -1,6 +1,6 @@
 # Templates
 
-The template module supports repeated-brace placeholders such as `{{ expr }}` or `{{{{ expr }}}}`. Its incremental expression scan understands strings, regular expressions, comments, template literals, and nested delimiters while locating the matching outer brace run. Consequently, `{{ "}}" }}`, `{{ /* }} */ value }}`, and object literals work without increasing the delimiter length.
+`@pure-expr/template` supports repeated-brace placeholders such as `{{ expr }}` or `{{{{ expr }}}}`. Its incremental expression scan understands strings, regular expressions, comments, template literals, and nested delimiters while locating the matching outer brace run. Consequently, `{{ "}}" }}`, `{{ /* }} */ value }}`, and object literals work without increasing the delimiter length.
 
 Invalid embedded syntax still uses the next matching raw brace run as a recovery boundary, allowing later template content to be processed.
 
@@ -11,7 +11,7 @@ import {
   compileTemplate,
   parseTemplate,
   renderTemplate,
-} from 'pure-expr/template';
+} from '@pure-expr/template';
 
 const parsed = parseTemplate('Hi {{ user.name }}');
 
@@ -49,6 +49,6 @@ Dollar interpolation is opt-in, so the default `braces` syntax preserves literal
 - `maxSourceLength`: maximum template source length
 - `maxPlaceholders`: shared budget for brace and dollar placeholders
 
-Rendering and compilation also accept `evalOptions`, so the same call policy, expression budgets, and context/object hardening can be reused for every placeholder. See [Evaluation and safety](evaluation-and-safety.md).
+Rendering and compilation also accept `evalOptions`, so the same call policy, expression budgets, and context/object hardening can be reused for every placeholder. Template rendering supports `deny`, `overlay`, and `commit` write modes. It rejects `transaction` because placeholders are evaluated separately. See [Evaluation and safety](https://github.com/billstark001/pure-expr/blob/main/packages/pure-expr/docs/evaluation-and-safety.md).
 
 Brace placeholders use lexical structure to ignore apparent closing runs inside strings, comments, regular expressions, template literals, and nested delimiters. For malformed lexical input, raw delimiter matching is used only as an error-recovery boundary.

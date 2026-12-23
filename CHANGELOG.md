@@ -1,8 +1,14 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+This changelog covers `pure-expr`, including text templates through 0.4. For subsequent template releases, see the [`@pure-expr/template` changelog](packages/template/CHANGELOG.md).
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.5.0 - Unreleased
+
+### Breaking Changes
+
+- Moved `parseTemplate`, `compileTemplate`, `renderTemplate`, and their associated types to `@pure-expr/template`. The root entrypoint no longer exports these helpers and the `pure-expr/template` subpath has been removed. JavaScript template literals and tagged templates remain in `pure-expr`.
 
 ## 0.4.0 - 2026-09-19
 

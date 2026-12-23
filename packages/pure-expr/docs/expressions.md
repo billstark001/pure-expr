@@ -15,10 +15,13 @@ Arrow functions are limited to concise bodies. Block bodies, `function` syntax, 
 ```ts
 import { evaluate } from 'pure-expr';
 
-evaluate('5 |> double(%) |> format(%)', {
-  double: (value: number) => value * 2,
-  format: (value: number) => `#${value}`,
-});
+const double = (value: number) => value * 2;
+const format = (value: number) => `#${value}`;
+evaluate(
+  '5 |> double(%) |> format(%)',
+  { double, format },
+  { isCallableAllowed: ({ fn }) => fn === double || fn === format },
+);
 // '#10'
 
 evaluate('((value, suffix = "!") => `${value}${suffix}`)(name)', {
