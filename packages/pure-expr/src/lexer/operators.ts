@@ -1,5 +1,5 @@
 import { LEXICAL_PUNCTUATORS } from '../operators.js'
-import { isDecimalDigitCode } from './char-codes.js'
+import { CC_DOT, CC_QUESTION, isDecimalDigitCode } from './char-codes.js'
 
 const ASCII_CARDINALITY = 128
 const DEAD_STATE = 0
@@ -74,22 +74,14 @@ export function scanOperatorLength(src: string, pos: number): number {
     const acceptingLength = PUNCTUATOR_ACCEPTING_LENGTHS[state]
     if (acceptingLength !== 0) {
       matchedLength = acceptingLength
-      if (PUNCTUATOR_CONTINUING_STATES[state] === 0) {
-        if (
-          acceptingLength === 2 &&
-          src.charCodeAt(pos) === 0x3f &&
-          isDecimalDigitCode(src.charCodeAt(pos + acceptingLength))
-        ) {
-          return 1
-        }
-        return acceptingLength
-      }
+      if (PUNCTUATOR_CONTINUING_STATES[state] === 0) break
     }
   }
 
   if (
     matchedLength === 2 &&
-    src.charCodeAt(pos) === 0x3f &&
+    src.charCodeAt(pos) === CC_QUESTION &&
+    src.charCodeAt(pos + 1) === CC_DOT &&
     isDecimalDigitCode(src.charCodeAt(pos + matchedLength))
   ) {
     return 1

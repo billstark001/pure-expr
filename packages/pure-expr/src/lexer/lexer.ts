@@ -10,7 +10,6 @@ import {
   CC_LF,
   CC_RIGHT_BRACE,
   CC_RIGHT_BRACKET,
-  CC_RIGHT_PAREN,
   CC_SINGLE_QUOTE,
   CC_SLASH,
   isDecimalDigitCode,
@@ -105,7 +104,7 @@ export class JSLexer {
         this.templateDepth--
       }
     }
-    if (code === CC_SLASH && this.isRegexCtx(prev)) return this.lexRegex()
+    if (code === CC_SLASH && !canEndExpression(prev)) return this.lexRegex()
     if (
       isDecimalDigitCode(code) ||
       (code === CC_DOT && isDecimalDigitCode(this.src.charCodeAt(this.pos + 1)))
@@ -139,17 +138,6 @@ export class JSLexer {
     if (token.raw === undefined) return token
     const { raw: _raw, ...withoutRaw } = token
     return withoutRaw
-  }
-
-  private isRegexCtx(prev: JSToken[]): boolean {
-    if (prev.length === 0) return true
-    const last = prev[prev.length - 1]
-    if (last.kind === 'identifier') return isRegexContextKeyword(last.value)
-    if (last.kind !== 'op') return false
-
-    if (last.value.length !== 1) return true
-    const code = last.value.charCodeAt(0)
-    return code !== CC_RIGHT_PAREN && code !== CC_RIGHT_BRACKET && code !== CC_RIGHT_BRACE
   }
 
   private lexNumber(): JSToken {
@@ -338,6 +326,32 @@ export class JSLexer {
   }
 }
 
+/** Whether a slash after this token sequence would be division. */
+export function canEndExpression(tokens: readonly JSToken[]): boolean {
+  let inverted = false
+  for (let index = tokens.length - 1; index >= 0; index--) {
+    const { kind, value } = tokens[index]
+    if (kind === 'identifier') {
+      const before = tokens[index - 1]
+      if (before?.kind === 'op' && (before.value === '.' || before.value === '?.')) {
+        return !inverted
+      }
+      if (value !== 'of') return !isRegexContextKeyword(value) !== inverted
+    } else if (kind === 'op') {
+      // Prefix updates still expect an operand. Postfix updates still end one.
+      if (value === '++' || value === '--') continue
+      if (value !== '%') return (value === ')' || value === ']' || value === '}') !== inverted
+    } else {
+      return !inverted
+    }
+
+    // Both % and contextual "of" stand for an operand in prefix position,
+    // and separate operands in infix position. Walk back through runs of them.
+    inverted = !inverted
+  }
+  return inverted
+}
+
 function isRegexContextKeyword(value: string): boolean {
   switch (value) {
     case 'typeof':
@@ -351,7 +365,6 @@ function isRegexContextKeyword(value: string): boolean {
     case 'new':
     case 'delete':
     case 'await':
-    case 'of':
       return true
     default:
       return false
