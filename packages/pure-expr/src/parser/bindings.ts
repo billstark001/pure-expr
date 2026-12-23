@@ -1,4 +1,5 @@
 import type { JSToken, JSTokenKind } from '../lexer/types.js'
+import type { ParseBudget } from './budget.js'
 import { JSIncompleteParseError, JSParseError, type JSParserOptions } from './errors.js'
 import { FORBIDDEN_ARROW_BINDING_IDENTIFIERS } from './grammar.js'
 import type {
@@ -13,10 +14,10 @@ import type {
   RestElement,
 } from './node-types.js'
 import { propertyKeyFromToken } from './shared.js'
-import { validateArrowFunction } from './validation.js'
 
 export interface ParserBindingDelegate {
   readonly opts: JSParserOptions
+  readonly budget: ParseBudget
   readonly src: string
   peek(offset?: number): JSToken | undefined
   advance(): JSToken | undefined
@@ -89,7 +90,7 @@ export function parseArrowFunction(delegate: ParserBindingDelegate): ArrowFuncti
   }
 
   const body = delegate.parseAssignmentExpr()
-  const node = {
+  return {
     type: 'ArrowFunctionExpression',
     params,
     body,
@@ -98,10 +99,7 @@ export function parseArrowFunction(delegate: ParserBindingDelegate): ArrowFuncti
     async: false,
     start: start.start,
     end: delegate.lastEnd(),
-  } satisfies ArrowFunctionExpression
-
-  validateArrowFunction(node, delegate.src)
-  return node
+  }
 }
 
 function parseArrowParameterList(delegate: ParserBindingDelegate): BindingPattern[] {
@@ -165,8 +163,10 @@ export function parseBindingPattern(delegate: ParserBindingDelegate): BindingPat
   if (token.kind === 'identifier') {
     return bindingIdentifierFromToken(delegate, delegate.advance()!)
   }
-  if (token.kind === 'op' && token.value === '[') return parseBindingArrayPattern(delegate)
-  if (token.kind === 'op' && token.value === '{') return parseBindingObjectPattern(delegate)
+  if (token.kind === 'op' && token.value === '[')
+    return delegate.budget.nested(() => parseBindingArrayPattern(delegate), false)
+  if (token.kind === 'op' && token.value === '{')
+    return delegate.budget.nested(() => parseBindingObjectPattern(delegate), false)
 
   throw new JSParseError(
     `Unexpected token '${token.value}' in binding pattern`,

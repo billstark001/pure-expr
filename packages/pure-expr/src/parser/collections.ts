@@ -1,4 +1,5 @@
 import type { JSToken } from '../lexer/index.js'
+import { checkLimit, type ParseBudget } from './budget.js'
 import { JSIncompleteParseError, JSParseError } from './errors.js'
 import type {
   ArrayExpression,
@@ -11,6 +12,7 @@ import { propertyKeyFromToken } from './shared.js'
 
 export interface CollectionParserDelegate {
   readonly src: string
+  readonly budget: ParseBudget
   peek(offset?: number): JSToken | undefined
   advance(): JSToken | undefined
   lastEnd(): number
@@ -29,6 +31,7 @@ export function parseArrayLiteral(
     if (!parser.peek()) {
       throw new JSIncompleteParseError('Unterminated array literal', opening, parser.src)
     }
+    checkLimit('array element count', elements.length + 1, parser.budget.options.maxArrayElements)
     if (parser.peek()!.value === ',') {
       parser.advance()
       elements.push(null)
@@ -67,6 +70,11 @@ export function parseObjectLiteral(
     if (!parser.peek()) {
       throw new JSIncompleteParseError('Unterminated object literal', opening, parser.src)
     }
+    checkLimit(
+      'object property count',
+      properties.length + 1,
+      parser.budget.options.maxObjectProperties,
+    )
 
     if (parser.peek()!.value === '...') {
       const spread = parser.advance()!

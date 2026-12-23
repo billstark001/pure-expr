@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Enforced the same write targets for direct, compiled, and factory evaluators. Single-binding transaction failures now restore the previous state.
 - Propagated budget and initialization errors through `typeof` and rejected assignments to uninitialized arrow parameters.
 - Made array destructuring consume iterators on demand, close them on early exit, and count consumed items against `maxSteps`. Object spread and rest now honor the property access policy and step budget.
+- Checked AST limits before recursive validation and AST conversion, including through `JSExpressionParser`. Counts now include property nodes, static binding keys, object spreads, and template elements. Added stack guards for nested syntax and deep trees.
 
 ### Deprecated
 

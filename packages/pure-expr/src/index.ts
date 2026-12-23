@@ -3,7 +3,7 @@ import { JSEvaluator } from './evaluator/runner.js'
 import type { EvaluationInput, EvaluationTransactionResult } from './evaluator/types.js'
 import { JSLexer, type JSToken } from './lexer/index.js'
 import type { BindingPattern, ExpressionNode } from './node-types.js'
-import { validateSourceLength, validateSyntaxBudget } from './parser/budget.js'
+import { validateSourceLength } from './parser/budget.js'
 import { JSParseError, type JSParserOptions } from './parser/errors.js'
 import { JSExpressionParser } from './parser/parser.js'
 import { collectScanTokens, type JSScanOptions, type JSScanStopReason } from './parser/scanner.js'
@@ -149,21 +149,14 @@ export function tokenizeExpression(
 }
 
 export function parseExpression(expression: string, options: JSParserOptions = {}): ExpressionNode {
-  validateSourceLength(expression, options)
   const tokens = tokenizeExpression(expression, options)
-  const parser = new JSExpressionParser(tokens, options, expression)
-  const ast = parser.parse()
-  validateSyntaxBudget(ast, options, 'expression')
-  return ast
+  return new JSExpressionParser(tokens, options, expression).parse()
 }
 
 /** Parse one complete ESTree binding pattern and require full source consumption. */
 export function parseBindingPattern(source: string, options: JSParserOptions = {}): BindingPattern {
-  validateSourceLength(source, options)
   const tokens = tokenizeExpression(source, options)
-  const pattern = new JSExpressionParser(tokens, options, source).parseBindingPattern()
-  validateSyntaxBudget(pattern, options, 'binding')
-  return pattern
+  return new JSExpressionParser(tokens, options, source).parseBindingPattern()
 }
 
 /** Scan one expression prefix from a larger host-language source string. */
@@ -172,7 +165,6 @@ export function scanExpression(source: string, options: JSScanOptions = {}): Exp
   const parsed = new JSExpressionParser(collected.tokens, options, source).parsePrefix(
     options.incomplete ?? 'error',
   )
-  validateSyntaxBudget(parsed.expression, options, 'expression')
   const next = parsed.nextToken?.start ?? collected.boundaryOffset
   return {
     expression: parsed.expression,
@@ -198,7 +190,6 @@ export function scanBindingPattern(
   const parsed = new JSExpressionParser(collected.tokens, options, source).parseBindingPrefix(
     options.incomplete ?? 'error',
   )
-  validateSyntaxBudget(parsed.pattern, options, 'binding')
   const next = parsed.nextToken?.start ?? collected.boundaryOffset
   return {
     pattern: parsed.pattern,
@@ -242,7 +233,6 @@ export function parseIterationClause(
     throw new JSParseError("Expected expression after contextual keyword 'of'", separator, source)
   }
   const iterable = new JSExpressionParser(iterableTokens, options, source).parse()
-  validateSyntaxBudget(iterable, options, 'expression')
 
   return {
     binding: scannedBinding.pattern,

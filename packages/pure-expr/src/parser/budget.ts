@@ -1,90 +1,105 @@
-import type { BindingPattern, ExpressionNode } from '../node-types.js'
+import { type JSToken, MAX_PARSE_NESTING } from '../lexer/types.js'
+import type {
+  AssignmentProperty,
+  BindingPattern,
+  ExpressionNode,
+  Property,
+  TemplateElement,
+} from '../node-types.js'
 import { JSParseError, type JSParserOptions } from './errors.js'
+
+export function checkLimit(label: string, size: number, max: number | undefined): void {
+  if (max !== undefined && size > max) {
+    throw new JSParseError(`Expression exceeds maximum ${label} (${max})`)
+  }
+}
 
 export function validateSourceLength(
   expression: string,
   options: Pick<JSParserOptions, 'maxSourceLength'>,
 ): void {
-  const max = options.maxSourceLength
-  if (max !== undefined && expression.length > max) {
-    throw new JSParseError(`Expression exceeds maximum source length (${max})`)
+  checkLimit('source length', expression.length, options.maxSourceLength)
+}
+
+// Long left-associative trees are built iteratively but walked recursively.
+const MAX_TREE_DEPTH = 1024
+
+/** Bound work while parsing. The completed tree is checked separately for exact totals. */
+export class ParseBudget {
+  private nesting = 0
+  private depth = 1
+  private nodes = 0
+
+  constructor(readonly options: JSParserOptions) {}
+
+  get isNested(): boolean {
+    return this.nesting !== 0
+  }
+
+  nested<T>(parse: () => T, addsDepth = true): T {
+    const depth = this.depth + (addsDepth ? 1 : 0)
+    checkLimit('AST depth', depth, this.options.maxAstDepth)
+    checkLimit('syntax nesting', this.nesting + 1, MAX_PARSE_NESTING)
+    this.nesting++
+    const previous = this.depth
+    this.depth = depth
+    try {
+      return parse()
+    } finally {
+      this.depth = previous
+      this.nesting--
+    }
+  }
+
+  // Count only tokens guaranteed to contribute a node. Punctuation such
+  // as grouping parentheses and commas can disappear from the final tree.
+  accept(token: JSToken): void {
+    if (this.options.maxAstNodes === undefined) return
+    if (token.kind === 'op' && token.value !== '[' && token.value !== '{' && token.value !== '...')
+      return
+    checkLimit('AST node count', ++this.nodes, this.options.maxAstNodes)
   }
 }
 
+type SyntaxNode = ExpressionNode | BindingPattern | Property | AssignmentProperty | TemplateElement
+
+/** Count the same ESTree nodes for expressions, binding patterns and embedded input. */
 export function validateSyntaxBudget(
   ast: ExpressionNode | BindingPattern,
   options: JSParserOptions,
-  rootKind: 'expression' | 'binding',
+  _rootKind: 'expression' | 'binding',
 ): void {
   let nodeCount = 0
 
-  const bumpBudget = (depth: number): void => {
-    nodeCount += 1
-    if (options.maxAstNodes !== undefined && nodeCount > options.maxAstNodes) {
-      throw new JSParseError(`Expression exceeds maximum AST node count (${options.maxAstNodes})`)
-    }
-    if (options.maxAstDepth !== undefined && depth > options.maxAstDepth) {
-      throw new JSParseError(`Expression exceeds maximum AST depth (${options.maxAstDepth})`)
-    }
-  }
+  const visit = (node: SyntaxNode, depth: number): void => {
+    checkLimit('AST node count', ++nodeCount, options.maxAstNodes)
+    checkLimit('AST depth', depth, options.maxAstDepth)
+    checkLimit('AST depth', depth, MAX_TREE_DEPTH)
 
-  const visitBinding = (binding: BindingPattern, depth: number): void => {
-    bumpBudget(depth)
-    switch (binding.type) {
-      case 'Identifier':
-        return
-      case 'AssignmentPattern':
-        visitBinding(binding.left, depth + 1)
-        visit(binding.right, depth + 1)
-        return
-      case 'RestElement':
-        visitBinding(binding.argument, depth + 1)
-        return
-      case 'ArrayPattern':
-        for (const element of binding.elements) {
-          if (element) visitBinding(element, depth + 1)
-        }
-        return
-      case 'ObjectPattern':
-        for (const property of binding.properties) {
-          bumpBudget(depth + 1)
-          if (property.type === 'RestElement') visitBinding(property.argument, depth + 2)
-          else {
-            if (property.computed) visit(property.key, depth + 2)
-            visitBinding(property.value, depth + 2)
-          }
-        }
-        return
-    }
-  }
-
-  const visit = (node: ExpressionNode, depth: number): void => {
-    bumpBudget(depth)
     switch (node.type) {
       case 'Literal':
       case 'Identifier':
+      case 'TemplateElement':
       case 'TopicReference':
         return
       case 'ArrowFunctionExpression':
-        for (const param of node.params) visitBinding(param, depth + 1)
+        for (const param of node.params) visit(param, depth + 1)
         visit(node.body, depth + 1)
         return
       case 'AssignmentExpression':
-        visit(node.left, depth + 1)
-        visit(node.right, depth + 1)
-        return
-      case 'UpdateExpression':
-        visit(node.argument, depth + 1)
-        return
-      case 'UnaryExpression':
-      case 'AwaitExpression':
-        visit(node.argument, depth + 1)
-        return
+      case 'AssignmentPattern':
       case 'BinaryExpression':
       case 'LogicalExpression':
       case 'PipelineExpression':
         visit(node.left, depth + 1)
         visit(node.right, depth + 1)
+        return
+      case 'UpdateExpression':
+      case 'UnaryExpression':
+      case 'AwaitExpression':
+      case 'RestElement':
+      case 'SpreadElement':
+        visit(node.argument, depth + 1)
         return
       case 'ConditionalExpression':
         visit(node.test, depth + 1)
@@ -96,14 +111,7 @@ export function validateSyntaxBudget(
         visit(node.property, depth + 1)
         return
       case 'CallExpression':
-        if (
-          options.maxCallArguments !== undefined &&
-          node.arguments.length > options.maxCallArguments
-        ) {
-          throw new JSParseError(
-            `Expression exceeds maximum call argument count (${options.maxCallArguments})`,
-          )
-        }
+        checkLimit('call argument count', node.arguments.length, options.maxCallArguments)
         visit(node.callee, depth + 1)
         for (const argument of node.arguments) visit(argument, depth + 1)
         return
@@ -111,47 +119,32 @@ export function validateSyntaxBudget(
         visit(node.expression, depth + 1)
         return
       case 'ArrayExpression':
-        if (
-          options.maxArrayElements !== undefined &&
-          node.elements.length > options.maxArrayElements
-        ) {
-          throw new JSParseError(
-            `Expression exceeds maximum array element count (${options.maxArrayElements})`,
-          )
+      case 'ArrayPattern':
+        if (node.type === 'ArrayExpression') {
+          checkLimit('array element count', node.elements.length, options.maxArrayElements)
         }
         for (const element of node.elements) {
           if (element) visit(element, depth + 1)
         }
         return
       case 'ObjectExpression':
-        if (
-          options.maxObjectProperties !== undefined &&
-          node.properties.length > options.maxObjectProperties
-        ) {
-          throw new JSParseError(
-            `Expression exceeds maximum object property count (${options.maxObjectProperties})`,
-          )
+      case 'ObjectPattern':
+        if (node.type === 'ObjectExpression') {
+          checkLimit('object property count', node.properties.length, options.maxObjectProperties)
         }
-        for (const property of node.properties) {
-          if (property.type === 'SpreadElement') visit(property.argument, depth + 1)
-          else {
-            visit(property.key, depth + 1)
-            visit(property.value, depth + 1)
-          }
-        }
+        for (const property of node.properties) visit(property, depth + 1)
         return
-      case 'SpreadElement':
-        visit(node.argument, depth + 1)
+      case 'Property':
+        visit(node.key, depth + 1)
+        visit(node.value, depth + 1)
         return
       case 'TemplateLiteral':
-        if (
-          options.maxTemplateExpressions !== undefined &&
-          node.expressions.length > options.maxTemplateExpressions
-        ) {
-          throw new JSParseError(
-            `Expression exceeds maximum template expression count (${options.maxTemplateExpressions})`,
-          )
-        }
+        checkLimit(
+          'template expression count',
+          node.expressions.length,
+          options.maxTemplateExpressions,
+        )
+        for (const quasi of node.quasis) visit(quasi, depth + 1)
         for (const expression of node.expressions) visit(expression, depth + 1)
         return
       case 'TaggedTemplateExpression':
@@ -164,6 +157,5 @@ export function validateSyntaxBudget(
     }
   }
 
-  if (rootKind === 'expression') visit(ast as ExpressionNode, 1)
-  else visitBinding(ast as BindingPattern, 1)
+  visit(ast, 1)
 }

@@ -28,7 +28,7 @@ export function assertValidLogicalMixing(
   }
 }
 
-export function validateArrowFunction(node: ArrowFunctionExpression, src: string): void {
+function validateArrowFunction(node: ArrowFunctionExpression, src: string): void {
   const boundNames = new Set<string>()
 
   for (const param of node.params) {
@@ -222,6 +222,7 @@ function validateExpressionTopicUsage(
       }
       return 1
     case 'ArrowFunctionExpression': {
+      validateArrowFunction(node, src)
       let topicCount = 0
       for (const param of node.params) {
         topicCount += validateBindingTopicUsageInternal(param, allowTopic, parenthesizedNodes, src)

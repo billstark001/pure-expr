@@ -1,5 +1,8 @@
 import type { JSLexer } from './lexer.js'
 
+// Bound recursive descent independently of the optional ESTree budgets.
+export const MAX_PARSE_NESTING = 256
+
 export class JSLexError extends Error {
   constructor(
     message: string,

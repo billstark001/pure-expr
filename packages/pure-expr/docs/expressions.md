@@ -124,6 +124,10 @@ const clause = parseIterationClause('[item, index] of entries.filter(active)')
 - `maxCallArguments`: reject calls above an argument-count budget
 - `maxTemplateExpressions`: reject template literals above a placeholder-count budget
 
+AST budgets apply to the public parser, scanner, and binding-pattern entry points. The root counts as one node at depth one. Keys, properties, spread elements, and template elements each count as nodes. Parentheses that only group an expression add no AST depth. For rollback scans, the budgets on the tree apply to the retained prefix.
+
+The implementation also guards its call stack. Recursive syntax and nested template lexing have a limit of 256 levels, and the AST may be at most 1,024 nodes deep. Configured budgets can impose lower limits.
+
 Evaluation-specific options are covered in [Evaluation and safety](evaluation-and-safety.md).
 
 ## Lexer API

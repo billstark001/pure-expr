@@ -21,6 +21,7 @@ import {
   parseBindingPattern as parseBindingPatternWithDelegate,
   type ParserBindingDelegate,
 } from './bindings.js'
+import { checkLimit, ParseBudget, validateSyntaxBudget } from './budget.js'
 import {
   type CollectionParserDelegate,
   parseArrayLiteral,
@@ -76,6 +77,7 @@ export interface JSBindingPrefixResult {
 /** Pratt-style parser that converts tokens into expression AST nodes. */
 export class JSExpressionParser {
   private pos = 0
+  private budget: ParseBudget
   private rolledBack = false
   private readonly parenthesizedNodes = new WeakSet<ExpressionNode>()
   private readonly src: string
@@ -86,6 +88,7 @@ export class JSExpressionParser {
     src = '',
   ) {
     this.src = src
+    this.budget = new ParseBudget(opts)
   }
 
   // #region Entry points
@@ -95,7 +98,7 @@ export class JSExpressionParser {
   }
 
   parsePrefix(incomplete: 'error' | 'rollback' = 'error'): JSExpressionPrefixResult {
-    this.rolledBack = false
+    this.beginPrefix(incomplete)
     const node = this.parseInternal(false, incomplete === 'rollback')
     return {
       expression: finalizeAst(node, this.src, this.opts.locations),
@@ -111,7 +114,7 @@ export class JSExpressionParser {
   }
 
   parseBindingPrefix(incomplete: 'error' | 'rollback' = 'error'): JSBindingPrefixResult {
-    this.rolledBack = false
+    this.beginPrefix(incomplete)
     const node = this.parseBindingInternal(false, incomplete === 'rollback')
     return {
       pattern: finalizeAst(node, this.src, this.opts.locations),
@@ -121,6 +124,12 @@ export class JSExpressionParser {
     }
   }
 
+  private beginPrefix(incomplete: 'error' | 'rollback'): void {
+    this.rolledBack = false
+    // A speculative continuation may be discarded. Charge only the retained AST.
+    if (incomplete === 'rollback') this.budget = new ParseBudget({})
+  }
+
   private parseInternal(requireComplete: boolean, rollbackOnIncomplete: boolean): ExpressionNode {
     if (this.tokens.length === 0) throw new JSParseError('Empty expression')
     const node = this.parseSequenceExpr(rollbackOnIncomplete)
@@ -128,6 +137,7 @@ export class JSExpressionParser {
       const t = this.peek()!
       throw new JSParseError(`Unexpected token '${t.value}' after expression`, t, this.src)
     }
+    this.validateBudget(node, 'expression')
     validateTopicUsage(node, this.parenthesizedNodes, this.src)
     return node
   }
@@ -145,7 +155,7 @@ export class JSExpressionParser {
         node = {
           type: 'AssignmentPattern',
           left: node,
-          right: this.parseAssignmentExpr(),
+          right: this.parseNestedAssignment(),
           start: node.start,
           end: this.lastEnd(),
         } satisfies InternalAssignmentPattern
@@ -165,8 +175,18 @@ export class JSExpressionParser {
         this.src,
       )
     }
+    this.validateBudget(node, 'binding')
     validateBindingTopicUsage(node, this.parenthesizedNodes, this.src)
     return node
+  }
+
+  private validateBudget(
+    node: ExpressionNode | InternalBindingPattern,
+    kind: 'expression' | 'binding',
+  ): void {
+    // Token offsets may refer to a larger host document or start mid-source.
+    checkLimit('source length', this.lastEnd() - this.tokens[0].start, this.opts.maxSourceLength)
+    validateSyntaxBudget(node, this.budget.isNested ? this.budget.options : this.opts, kind)
   }
 
   // #endregion
@@ -181,7 +201,7 @@ export class JSExpressionParser {
       this.advance()
       let right: ExpressionNode
       try {
-        right = this.parseAssignmentExpr()
+        right = this.parseNestedAssignment()
       } catch (error) {
         if (rollbackOnIncomplete && error instanceof JSIncompleteParseError) {
           this.rollbackTo(continuationStart)
@@ -199,6 +219,10 @@ export class JSExpressionParser {
     }
 
     return left
+  }
+
+  private parseNestedAssignment(): ExpressionNode {
+    return this.budget.nested(() => this.parseAssignmentExpr())
   }
 
   private parseAssignmentExpr(rollbackOnIncomplete = false): ExpressionNode {
@@ -227,7 +251,7 @@ export class JSExpressionParser {
         type: 'AssignmentExpression',
         operator: assignment.value,
         left,
-        right: this.parseAssignmentExpr(),
+        right: this.parseNestedAssignment(),
         start: left.start,
         end: this.lastEnd(),
       }
@@ -248,7 +272,7 @@ export class JSExpressionParser {
       const pipe = this.advance()!
       let right: ExpressionNode
       try {
-        right = this.parseAssignmentExpr()
+        right = this.parseNestedAssignment()
       } catch (error) {
         if (rollbackOnIncomplete && error instanceof JSIncompleteParseError) {
           this.rollbackTo(continuationStart)
@@ -275,9 +299,9 @@ export class JSExpressionParser {
     const continuationStart = this.pos
     this.advance()
     try {
-      const consequent = this.parseAssignmentExpr()
+      const consequent = this.parseNestedAssignment()
       this.expectOp(':', 'Expected `:` in ternary expression')
-      const alternate = this.parseAssignmentExpr()
+      const alternate = this.parseNestedAssignment()
 
       return {
         type: 'ConditionalExpression',
@@ -298,6 +322,10 @@ export class JSExpressionParser {
 
   private parseShortCircuitExpr(rollbackOnIncomplete = false): ExpressionNode {
     return this.parseExpr(PREC.NULLCOAL, rollbackOnIncomplete)
+  }
+
+  private parseNestedExpr(minPrec: number): ExpressionNode {
+    return this.budget.nested(() => this.parseExpr(minPrec))
   }
 
   // parseExpr(minPrec) — standard Pratt loop
@@ -333,7 +361,7 @@ export class JSExpressionParser {
             left = this.appendCall(left, args, true, this.lastEnd())
           } else if (next?.kind === 'op' && next.value === '[') {
             this.advance()
-            const prop = this.parseSequenceExpr()
+            const prop = this.budget.nested(() => this.parseSequenceExpr())
             this.expectOp(']')
             left = this.appendMember(left, prop, true, true, this.lastEnd())
           } else {
@@ -351,7 +379,7 @@ export class JSExpressionParser {
 
         if (t.kind === 'op' && t.value === '[' && PREC.POSTFIX >= minPrec) {
           this.advance()
-          const prop = this.parseSequenceExpr()
+          const prop = this.budget.nested(() => this.parseSequenceExpr())
           this.expectOp(']')
           left = this.appendMember(left, prop, true, false, this.lastEnd())
           continue
@@ -421,7 +449,7 @@ export class JSExpressionParser {
           const prec = BINARY_OPERATOR_INFO[t.value].precedence
           if (prec < minPrec) break
           this.advance()
-          const right = this.parseExpr(prec + 1)
+          const right = this.parseNestedExpr(prec + 1)
           left = {
             type: 'BinaryExpression',
             operator: t.value,
@@ -451,7 +479,7 @@ export class JSExpressionParser {
 
           this.advance()
           const nextMin = info.associativity === 'right' ? info.precedence : info.precedence + 1
-          const right = this.parseExpr(nextMin)
+          const right = this.parseNestedExpr(nextMin)
 
           // Logical operators get their own node type
           if (isLogicalOperator(t.value)) {
@@ -656,7 +684,7 @@ export class JSExpressionParser {
       // Unary keyword operators
       if (isUnaryKeywordOperator(t.value)) {
         this.advance()
-        const argument = this.parseExpr(PREC.UNARY)
+        const argument = this.parseNestedExpr(PREC.UNARY)
         return {
           type: 'UnaryExpression',
           operator: t.value,
@@ -674,7 +702,7 @@ export class JSExpressionParser {
             this.src,
           )
         this.advance()
-        const argument = this.parseExpr(PREC.UNARY)
+        const argument = this.parseNestedExpr(PREC.UNARY)
         return { type: 'AwaitExpression', argument, start: t.start, end: this.lastEnd() }
       }
 
@@ -691,7 +719,7 @@ export class JSExpressionParser {
 
       if (isUnarySymbolOperator(t.value)) {
         this.advance()
-        const argument = this.parseExpr(PREC.EXP)
+        const argument = this.parseNestedExpr(PREC.EXP)
         return {
           type: 'UnaryExpression',
           operator: t.value,
@@ -711,7 +739,7 @@ export class JSExpressionParser {
           )
         }
         this.advance()
-        const argument = this.parseExpr(PREC.UNARY)
+        const argument = this.parseNestedExpr(PREC.UNARY)
         this.assertWritableTarget(argument, t, 'updated')
         return {
           type: 'UpdateExpression',
@@ -730,7 +758,7 @@ export class JSExpressionParser {
           // empty parens only valid as arrow function params, not allowed
           throw new JSParseError('Empty parentheses are not a valid expression', t, this.src)
         }
-        const expr = this.parseSequenceExpr()
+        const expr = this.budget.nested(() => this.parseSequenceExpr(), false)
         this.expectOp(')')
         this.parenthesizedNodes.add(expr)
         return expr
@@ -754,16 +782,17 @@ export class JSExpressionParser {
     const args: Array<ExpressionNode | SpreadElement> = []
     while (this.peek()?.value !== ')') {
       if (!this.peek()) throw new JSIncompleteParseError('Unterminated argument list')
+      checkLimit('call argument count', args.length + 1, this.budget.options.maxCallArguments)
       if (this.peek()!.value === '...') {
         const s = this.advance()!
         args.push({
           type: 'SpreadElement',
-          argument: this.parseAssignmentExpr(),
+          argument: this.parseNestedAssignment(),
           start: s.start,
           end: this.lastEnd(),
         })
       } else {
-        args.push(this.parseAssignmentExpr())
+        args.push(this.parseNestedAssignment())
       }
       if (this.peek()?.value === ',') this.advance()
       else break
@@ -779,12 +808,13 @@ export class JSExpressionParser {
   private createCollectionDelegate(): CollectionParserDelegate {
     return {
       src: this.src,
+      budget: this.budget,
       peek: (offset = 0) => this.peek(offset),
       advance: () => this.advance(),
       lastEnd: () => this.lastEnd(),
       expectOp: (raw, message) => this.expectOp(raw, message),
-      parseAssignmentExpr: () => this.parseAssignmentExpr(),
-      parseSequenceExpr: () => this.parseSequenceExpr(),
+      parseAssignmentExpr: () => this.parseNestedAssignment(),
+      parseSequenceExpr: () => this.budget.nested(() => this.parseSequenceExpr()),
     }
   }
 
@@ -792,13 +822,14 @@ export class JSExpressionParser {
     return {
       opts: this.opts,
       src: this.src,
+      budget: this.budget,
       peek: (offset = 0) => this.peek(offset),
       advance: () => this.advance(),
       lastEnd: () => this.lastEnd(),
       expect: (kind, msg) => this.expect(kind, msg),
       expectOp: (raw, msg) => this.expectOp(raw, msg),
-      parseAssignmentExpr: () => this.parseAssignmentExpr(),
-      parseSequenceExpr: () => this.parseSequenceExpr(),
+      parseAssignmentExpr: () => this.parseNestedAssignment(),
+      parseSequenceExpr: () => this.budget.nested(() => this.parseSequenceExpr()),
       hasLineTerminatorBetween: (start, end) => this.hasLineTerminatorBetween(start, end),
     }
   }
@@ -816,9 +847,15 @@ export class JSExpressionParser {
   // #region Parser helpers
 
   private buildTemplateNode(tok: JSToken, tagged: boolean): TemplateLiteral {
+    checkLimit(
+      'template expression count',
+      tok.tmpl!.exprTokens.length,
+      this.budget.options.maxTemplateExpressions,
+    )
     return buildTemplateAstNode(tok, tagged, this.src, (exprTokens) => {
       const parser = new JSExpressionParser(exprTokens, this.opts, this.src)
-      return parser.parseInternal(true, false)
+      parser.budget = this.budget
+      return this.budget.nested(() => parser.parseInternal(true, false))
     })
   }
 
@@ -854,7 +891,9 @@ export class JSExpressionParser {
     return this.tokens[this.pos + offset]
   }
   private advance(): JSToken | undefined {
-    return this.tokens[this.pos++]
+    const token = this.tokens[this.pos++]
+    if (token) this.budget.accept(token)
+    return token
   }
   private lastEnd(): number {
     return this.tokens[this.pos - 1]?.end ?? 0

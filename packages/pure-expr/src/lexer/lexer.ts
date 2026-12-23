@@ -29,6 +29,7 @@ import {
   type JSLexerRule,
   type JSToken,
   type JSTokenKind,
+  MAX_PARSE_NESTING,
   type TemplateQuasi,
 } from './types.js'
 
@@ -36,6 +37,7 @@ const EMPTY_RULES: readonly JSLexerRule[] = []
 
 export class JSLexer {
   private pos = 0
+  private templateDepth = 0
   private readonly tokens: JSToken[] = []
   private readonly includeRaw: boolean
   private readonly rules: readonly JSLexerRule[]
@@ -88,7 +90,21 @@ export class JSLexer {
     }
 
     const code = this.src.charCodeAt(this.pos)
-    if (code === CC_BACKTICK) return this.lexTemplate()
+    if (code === CC_BACKTICK) {
+      if (this.templateDepth >= MAX_PARSE_NESTING) {
+        throw new JSLexError(
+          `Maximum template nesting (${MAX_PARSE_NESTING}) exceeded`,
+          this.pos,
+          this.src,
+        )
+      }
+      this.templateDepth++
+      try {
+        return this.lexTemplate()
+      } finally {
+        this.templateDepth--
+      }
+    }
     if (code === CC_SLASH && this.isRegexCtx(prev)) return this.lexRegex()
     if (
       isDecimalDigitCode(code) ||
