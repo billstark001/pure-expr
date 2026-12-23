@@ -57,19 +57,26 @@ if (global.gc) {
     global.gc()
     return process.memoryUsage().heapUsed
   }
-  const extract = (i, quote) => {
+  const extract = (i, quote, raw) => {
     const prefix = 'x'.repeat(256 * 1024) + i
     const source = prefix + quote + 'a'.repeat(32) + i + quote
     const { expression } = scanExpression(source, { start: prefix.length })
-    return expression.type === 'Literal' ? expression.value : expression.quasis[0].value.cooked
+    if (expression.type === 'Literal') return raw ? expression.raw : expression.value
+    const quasi = expression.quasis[0].value
+    return raw ? quasi.raw : quasi.cooked
   }
   for (const quote of ['"', '`']) {
-    const before = heap()
-    const values = Array.from({ length: 12 }, (_, i) => extract(i, quote))
-    const delta = heap() - before
-    assert.equal(values.at(-1), 'a'.repeat(32) + '11')
-    console.log(
-      `${quote} retained heap delta (12 × 256 KiB hosts): ${Math.round(delta / 1024)} KiB`,
-    )
+    for (const raw of [false, true]) {
+      const before = heap()
+      const values = Array.from({ length: 12 }, (_, i) => extract(i, quote, raw))
+      const delta = heap() - before
+      const expected = 'a'.repeat(32) + '11'
+      assert.equal(values.at(-1), raw && quote === '"' ? '"' + expected + '"' : expected)
+      const field = raw ? 'raw' : 'decoded'
+      console.log(
+        `${quote} ${field} retained heap delta (12 × 256 KiB hosts): ${Math.round(delta / 1024)} KiB`,
+      )
+      values.length = 0
+    }
   }
 }

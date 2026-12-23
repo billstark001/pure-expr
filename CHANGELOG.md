@@ -29,6 +29,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Preserved symbol keys in computed access, updates, object literals and destructuring. Preserved sparse arrays in literals and deep snapshots, and method receivers across grouped optional chains.
 - Made rollback scans retain the last complete expression prefix and distinguished prefix `!` from sentence punctuation in interpolations.
 
+### Performance
+
+- Reused validated token windows and line offsets for repeated scans of the same document. Each call still applies its own parser options and returns an independent AST.
+- Reduced copying when parsing long comma sequences and decoding plain or sparsely escaped strings and template literals.
+
 ### Deprecated
 
 The following imports still work and emit a deprecation warning when loaded. Only the module path needs to change.

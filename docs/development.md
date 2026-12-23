@@ -54,7 +54,7 @@ The lexer benchmark reports source and token throughput for the default path, ra
 
 The scanner benchmark compares strict parsing, complete-expression scanning, interpolation boundaries, incomplete rollback, binding patterns, contextual binding scans, iteration clauses and long comma expressions. Each document operation scans all indicated positions from a fresh start, alternating between two documents. The `line` cases use an explicit newline boundary. The `loc` cases include ESTree locations.
 
-The string benchmark measures parsing and reading quoted strings and template literals, including short inputs, long ASCII and UTF-16 text, and sparse and dense escapes. It also reports an approximate V8 heap delta after retaining only the decoded values from large documents. Heap deltas fluctuate with garbage collection.
+The string benchmark measures parsing and reading quoted strings and template literals, including short inputs, long ASCII and UTF-16 text, and sparse and dense escapes. It also reports approximate V8 heap deltas after retaining either the decoded values or the raw spellings from large documents. Heap deltas fluctuate with garbage collection.
 
 ## Publishing
 

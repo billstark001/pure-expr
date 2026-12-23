@@ -76,6 +76,8 @@ Nested punctuation remains part of the expression, so `$format(first, last), ...
 
 The interpolation profile reads `!` as a prefix operator in `a && !b` and stops before the final punctuation in `$name!`. With rollback enabled, `a + b *` retains `a + b` and leaves the `*` unconsumed.
 
+When scanning many positions, pass the same document and vary `start`. The engine can reuse line offsets and one validated token window at top-level identifier boundaries. The cache holds at most one document of 256 to 65,536 UTF-16 code units and indexes windows of 16 to 8,192 tokens. Larger inputs still work. Custom boundaries and source length limits run the full token scan on each call. Newlines alone do not end an expression.
+
 By default, an unfinished continuation such as `value +`, `object.`, or `fn(` raises `JSIncompleteParseError`. Pass `incomplete: 'rollback'` to return the most recent complete top-level expression instead:
 
 ```ts
