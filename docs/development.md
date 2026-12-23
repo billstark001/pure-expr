@@ -41,6 +41,7 @@ pnpm run bench:context
 pnpm run bench:template
 pnpm run bench:lexer
 pnpm run bench:scanner
+pnpm run bench:strings
 ```
 
 The expression benchmark compares direct `evaluate(...)` calls with precompiled `compile(...).evaluate(...)` calls across arithmetic, member access, property policies, optional chains, calls, template literals, repeated short expressions, and Hack pipes. It also covers arrow-function creation and invocation for both function backends, snapshot captures, mutable lexical parameters, and parser throughput with and without locations.
@@ -51,7 +52,9 @@ The template benchmark compares direct rendering with compiled templates across 
 
 The lexer benchmark reports source and token throughput for the default path, raw source retention, number-policy validation, and custom-rule paths.
 
-The scanner benchmark compares strict parsing, complete-expression scanning, interpolation boundaries, incomplete rollback, binding patterns, contextual binding scans, and iteration clauses.
+The scanner benchmark compares strict parsing, complete-expression scanning, interpolation boundaries, incomplete rollback, binding patterns, contextual binding scans, iteration clauses and long comma expressions. Each document operation scans all indicated positions from a fresh start, alternating between two documents. The `line` cases use an explicit newline boundary. The `loc` cases include ESTree locations.
+
+The string benchmark measures parsing and reading quoted strings and template literals, including short inputs, long ASCII and UTF-16 text, and sparse and dense escapes. It also reports an approximate V8 heap delta after retaining only the decoded values from large documents. Heap deltas fluctuate with garbage collection.
 
 ## Publishing
 

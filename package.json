@@ -12,6 +12,7 @@
     "bench:template": "pnpm run build:js && node ./scripts/bench-template-modes.mjs",
     "bench:lexer": "pnpm run build:js && node ./scripts/bench-lexer.mjs",
     "bench:scanner": "pnpm run build:js && node ./scripts/bench-scanner.mjs",
+    "bench:strings": "pnpm run build:js && node --expose-gc ./scripts/bench-strings.mjs",
     "lint": "oxlint --deny-warnings .",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
