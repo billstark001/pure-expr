@@ -1,5 +1,6 @@
 import { parseExpression } from 'pure-expr'
 import { describe, expect, test } from 'vitest'
+import { z } from 'zod'
 
 import { compileSchema, compileSchemaAst, parseSchema } from '../src/index.js'
 
@@ -117,6 +118,25 @@ describe('schema expressions', () => {
       expect(schema.validate(valid)).toBe(true)
       expect(schema.validate(invalid)).toBe(false)
       expect(schema.safeParse(invalid).error?.issues).toEqual(issues)
+      for (const io of ['input', 'output'] as const) {
+        expect(schema.toJSONSchema({ io })).toEqual(z.toJSONSchema(original.toZod(), { io }))
+      }
     }
   })
+})
+
+test('JSON Schema describes missing defaults on input and populated fields on output', () => {
+  const schema = compileSchema(profile)
+  expect(schema.toJSONSchema({ io: 'input' })).toMatchObject({
+    description: 'Profile',
+    additionalProperties: false,
+    required: ['name'],
+    properties: {
+      name: { type: 'string', minLength: 1, description: 'Display name' },
+      enabled: { type: 'boolean', default: true },
+    },
+  })
+  expect(schema.toJSONSchema()).toEqual(schema.toJSONSchema({ io: 'output' }))
+  expect(schema.toJSONSchema()).toMatchObject({ required: ['name', 'enabled'] })
+  expect(schema.parse({ name: 'Ada' })).toEqual({ name: 'Ada', enabled: true })
 })

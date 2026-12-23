@@ -13,6 +13,7 @@ import {
 } from './definition.js'
 import { type SchemaExpression, toESTree } from './estree.js'
 import { checkInput } from './input.js'
+import { toJSONSchema } from './json-schema.js'
 import { lower, parseSource } from './parser.js'
 
 export {
@@ -47,6 +48,8 @@ export interface CompiledSchema {
   toZod(): z.ZodType
   /** Emit a fresh, normalized Zod expression for ESTree consumers. */
   toESTree(): SchemaExpression
+  /** Export the native Zod input or output contract. Defaults to output. */
+  toJSONSchema(options?: z.core.ToJSONSchemaParams): z.core.JSONSchema.BaseSchema
 }
 
 /** Inspect one complete, checked schema expression without normalizing the source tree. */
@@ -137,5 +140,6 @@ function compile(input: SchemaDefinition, limits: SchemaLimits): CompiledSchema 
     },
     toZod: () => schema,
     toESTree: () => toESTree(definition),
+    toJSONSchema: (options) => toJSONSchema(schema, options),
   }
 }
