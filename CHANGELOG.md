@@ -11,14 +11,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Moved `parseTemplate`, `compileTemplate`, `renderTemplate`, and their associated types to `@pure-expr/template`. The root entrypoint no longer exports these helpers and the `pure-expr/template` subpath has been removed. JavaScript template literals and tagged templates remain in `pure-expr`.
 - Property access policies now receive string or symbol keys, including keys copied by object spread and rest. Update string-only callbacks to handle symbols.
 - Transactions that create even one binding require a store with `delete` or atomic `applyChanges` so a failed write can be undone.
+- The ESM and CommonJS bundles now target ES2016. Downstream builds must preserve native `**` for BigInt operands.
+- An unparenthesized unary expression can no longer be the left operand of `**`. Replace `-2 ** 2` with `-(2 ** 2)` to retain the previous result of `-4`, or use `(-2) ** 2` for `4`.
+- Reserved words such as `class`, `in` and `this` are rejected as variable names, shorthand properties and binding names. Use explicit keys such as `{class: value}` or member access such as `obj.class`.
+- AST and step budgets now count previously omitted nodes and iteration work. Recursive syntax and nested templates have a limit of 256 levels. The maximum AST depth is 1,024.
 
 ### Fixed
 
-- Fixed BigInt `**` and `**=` in the ESM and CommonJS builds. The emitted syntax now targets ES2016 to preserve native exponentiation.
+- Fixed BigInt `**` and `**=` in the ESM and CommonJS builds.
 - Enforced the same write targets for direct, compiled, and factory evaluators. Single-binding transaction failures now restore the previous state.
 - Propagated budget and initialization errors through `typeof` and rejected assignments to uninitialized arrow parameters.
 - Made array destructuring consume iterators on demand, close them on early exit, and count consumed items against `maxSteps`. Object spread and rest now honor the property access policy and step budget.
 - Checked AST limits before recursive validation and AST conversion, including through `JSExpressionParser`. Counts now include property nodes, static binding keys, object spreads, and template elements. Added stack guards for nested syntax and deep trees.
+- Fixed tokenization of `null??0`, division after postfix updates, member names and pipeline topics, and ECMAScript whitespace.
+- Rejected invalid quoted-string escapes, malformed object properties and ungrouped chaining after postfix updates. Accepted literal keywords as explicit property names.
+- Normalized physical CR and CRLF in template values, preserved pipeline topics inside substitutions and corrected Symbol conversion in untagged templates.
+- Preserved symbol keys in computed access, updates, object literals and destructuring. Preserved sparse arrays in literals and deep snapshots, and method receivers across grouped optional chains.
+- Made rollback scans retain the last complete expression prefix and distinguished prefix `!` from sentence punctuation in interpolations.
 
 ### Deprecated
 

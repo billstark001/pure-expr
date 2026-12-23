@@ -12,6 +12,10 @@ Hack pipes follow the [TC39 Hack-pipe](https://github.com/tc39/proposal-pipeline
 
 Arrow functions are limited to concise bodies. Block bodies, `function` syntax, and lexical-environment features such as `this`, `arguments`, `super`, and `new.target` are rejected.
 
+Reserved words can appear as explicit property names, as in `obj.true` or `({class: value}) => value`. Shorthand properties require a valid identifier reference. Parenthesize a postfix update before accessing a property or making a call on its result.
+
+Exponentiation is right-associative. A unary expression on the left must be parenthesized. Write `(-2) ** 2` for `4` or `-(2 ** 2)` for `-4`. A unary exponent such as `2 ** -2` is valid.
+
 ```ts
 import { evaluate } from 'pure-expr'
 
@@ -70,6 +74,8 @@ scanned.stoppedBy // 'boundary'
 
 Nested punctuation remains part of the expression, so `$format(first, last), ...` stops at the outer comma rather than the call-argument comma. The interpolation dot rule requires adjacency: `$user.name` continues through the dot, while `$job.` and `$user . name` stop before it.
 
+The interpolation profile reads `!` as a prefix operator in `a && !b` and stops before the final punctuation in `$name!`. With rollback enabled, `a + b *` retains `a + b` and leaves the `*` unconsumed.
+
 By default, an unfinished continuation such as `value +`, `object.`, or `fn(` raises `JSIncompleteParseError`. Pass `incomplete: 'rollback'` to return the most recent complete top-level expression instead:
 
 ```ts
@@ -115,7 +121,7 @@ const clause = parseIterationClause('[item, index] of entries.filter(active)')
 - `allowTemplateLiterals`: enable or disable untagged template literals
 - `allowTaggedTemplates`: enable or disable tagged template literals independently
 - `locations`: emit ESTree `loc` fields; an object can set the first source character's `startLine` (default 1), `startColumn` (default 0), and optional `source` name
-- `maxSourceLength`: reject overly long expression source strings
+- `maxSourceLength` limits the full expression source. Scanners check the span from `start` through the last token collected before a boundary, which can include text beyond the returned prefix.
 - `maxAstNodes`: reject ASTs above a node-count budget
 - `maxAstDepth`: reject ASTs above a depth budget
 - `maxArrayElements`: reject array literals above an element-count budget
