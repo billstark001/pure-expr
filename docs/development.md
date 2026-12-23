@@ -1,4 +1,4 @@
-# Development and Publishing
+# Development
 
 ## Local Development
 
@@ -58,17 +58,4 @@ The string benchmark measures parsing and reading quoted strings and template li
 
 ## Publishing
 
-Update the version in the selected package's `package.json`. Record changes to `pure-expr` in the [root changelog](../CHANGELOG.md). Other packages keep a changelog in their own directory, such as the [template changelog](../packages/template/CHANGELOG.md). Link each new package's changelog from the root changelog.
-
-Run `pnpm run ci` and merge the changes to `main`. Configure npm trusted publishing for the `publish.yml` workflow for each package, or set the `NPM_TOKEN` repository secret with access to the target package.
-
-The [Publish to npm workflow](../.github/workflows/publish.yml) handles one package per run. It checks the workspace, packs the selected package with `pnpm pack`, and uses the resulting tarball for npm. Packing converts the template package's `workspace:^` dependency into a semver range such as `^0.5.0`. Publish `pure-expr` first when the required version is new.
-
-| Package directory    | Package name          | Example GitHub release tag  |
-| -------------------- | --------------------- | --------------------------- |
-| `packages/pure-expr` | `pure-expr`           | `pure-expr@0.5.0`           |
-| `packages/template`  | `@pure-expr/template` | `@pure-expr/template@0.1.0` |
-
-To preview a release, run **Publish to npm** manually in GitHub Actions. Choose the package, Git ref (default `main`), and npm dist-tag (default `latest`). Leave `dry_run` enabled, its default.
-
-Publishing a GitHub release triggers a real publish. Its tag must match the target package's full `name@version`. For a manual publish, clear `dry_run`. The workflow rejects versions that are already published on npm.
+Pushing a new `name@version` tag publishes one package directly to npm. Manual runs only preview the tarball. See [Publishing packages to npm](publishing.md) for trusted publisher setup, the one-time staging step for a new package, and the release order.

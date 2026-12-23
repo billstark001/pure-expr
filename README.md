@@ -42,7 +42,8 @@ Template syntax and options are unchanged. JavaScript template literals and tagg
 
 ## Development
 
-- [Local checks, benchmarks, and publishing](docs/development.md)
+- [Local checks and benchmarks](docs/development.md)
+- [Publishing packages to npm](docs/publishing.md)
 - [Core changelog](CHANGELOG.md)
 - [Template changelog](packages/template/CHANGELOG.md)
 
