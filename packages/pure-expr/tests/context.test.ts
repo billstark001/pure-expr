@@ -8,6 +8,8 @@ import {
   createEvaluationEnvironment,
   createEvaluator,
   evaluate,
+  type EvaluationTransactionResult,
+  JSEvaluator,
   parseExpression,
 } from '../src/index.js'
 
@@ -347,6 +349,45 @@ describe('mutable binding stores', () => {
     expect(context.score).toBe(3)
   })
 
+  test.each(['commit', 'transaction'] as const)(
+    '%s requires a variable store on explicit environments through every entry point',
+    (writes) => {
+      const data = { player: { score: 1 } }
+      const environment = createEvaluationEnvironment({ data })
+      const source = writes === 'commit' ? 'player.score++' : 'score = 2'
+      const options = { writes, allowMemberWrites: true }
+      const error = `${writes} writes require a variable binding store`
+
+      expect(() => evaluate(source, environment, options)).toThrow(error)
+      expect(() => compileExpression(source, options).evaluate(environment)).toThrow(error)
+      expect(() => createEvaluator(options)(source, environment)).toThrow(error)
+      expect(data.player.score).toBe(1)
+    },
+  )
+
+  test('only caller-supplied records serve as implicit write targets', () => {
+    const evaluator = new JSEvaluator(undefined, { writes: 'commit' })
+    const ast = parseExpression('score = 2', { allowAssignments: true })
+    const record = {}
+    expect(() => evaluator.evaluate(ast)).toThrow('require a variable binding store')
+    expect(evaluator.compile(ast)(record)).toBe(2)
+    expect(record).toEqual({ score: 2 })
+  })
+
+  test('transactions read the same record they commit to when a data layer is added', () => {
+    const base = { score: 1 }
+    const data = { score: 10, step: 2 }
+    const environment = createEvaluationEnvironment({ data })
+    const evaluator = new JSEvaluator(base, { writes: 'transaction' })
+    const ast = parseExpression('score += step', { allowAssignments: true })
+    const tx = evaluator.evaluate(ast, environment) as EvaluationTransactionResult
+
+    expect(tx.value).toBe(3)
+    tx.commit()
+    expect(base.score).toBe(3)
+    expect(data.score).toBe(10)
+  })
+
   test('root writes cannot target blocked prototype-related names', () => {
     const context = {} as Record<string, unknown>
     expect(() => evaluate('__proto__ = 1', context, { writes: 'commit' })).toThrow('not writable')
@@ -448,21 +489,45 @@ describe('mutable binding stores', () => {
     transaction.rollback()
   })
 
-  test('transaction commits reject unrecoverable new bindings before writing', () => {
-    const values = new Map<string, unknown>([['existing', 1]])
+  test.each([true, false])('failed single writes restore the store (existing: %s)', (existing) => {
+    const values = new Map<string, unknown>()
+    if (existing) values.set('score', 1)
     const variables = {
       has: (name: string) => values.has(name),
       get: (name: string) => values.get(name),
-      set: (name: string, value: unknown) => values.set(name, value),
+      set(name: string, value: unknown) {
+        values.set(name, value)
+        if (value === 2) throw new Error('failed to save')
+      },
+      delete: (name: string) => values.delete(name),
     }
     const environment = createEvaluationEnvironment({ variables })
-    const transaction = evaluate('existing = 2, created = 3', environment, {
-      writes: 'transaction',
-    })
+    const tx = evaluate('score = 2', environment, { writes: 'transaction' })
 
-    expect(() => transaction.commit()).toThrow('does not support deletion')
-    expect(Object.fromEntries(values)).toEqual({ existing: 1 })
+    expect(() => tx.commit()).toThrow('failed to save')
+    expect(tx.status).toBe('pending')
+    tx.rollback()
+    expect(Object.fromEntries(values)).toEqual(existing ? { score: 1 } : {})
   })
+
+  test.each(['created = 3', 'existing = 2, created = 3'])(
+    'transaction rejects unrecoverable bindings before writing %s',
+    (source) => {
+      const values = new Map<string, unknown>([['existing', 1]])
+      const variables = {
+        has: (name: string) => values.has(name),
+        get: (name: string) => values.get(name),
+        set: (name: string, value: unknown) => values.set(name, value),
+      }
+      const environment = createEvaluationEnvironment({ variables })
+      const transaction = evaluate(source, environment, {
+        writes: 'transaction',
+      })
+
+      expect(() => transaction.commit()).toThrow('does not support deletion')
+      expect(Object.fromEntries(values)).toEqual({ existing: 1 })
+    },
+  )
 
   test('custom binding stores can provide atomic batch application', () => {
     const values = new Map<string, unknown>([
@@ -487,6 +552,10 @@ describe('mutable binding stores', () => {
     transaction.commit()
     expect(applyCalls).toBe(1)
     expect(Object.fromEntries(values)).toEqual({ first: 2, second: 3 })
+
+    evaluate('created = 4', environment, { writes: 'transaction' }).commit()
+    expect(applyCalls).toBe(2)
+    expect(values.get('created')).toBe(4)
   })
 
   test('transactions can be rolled back and failed evaluations never write through', () => {

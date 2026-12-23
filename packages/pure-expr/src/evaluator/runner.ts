@@ -147,7 +147,10 @@ export class JSEvaluator {
   }
 
   private createEnvironment(context: EvaluationInput) {
-    const inputs = context === EMPTY_CONTEXT ? [this.context] : [this.context, context]
+    // Only caller-supplied records can serve as implicit binding stores.
+    const inputs: EvaluationInput[] = []
+    if (this.context !== EMPTY_CONTEXT) inputs.push(this.context)
+    if (context !== EMPTY_CONTEXT) inputs.push(context)
     return createRuntimeEnvironment(inputs, this.resolvedOpts)
   }
 }

@@ -283,12 +283,6 @@ function applyBindingChangesWithRollback(
   target: BindingStore,
   changes: ReadonlyMap<string, unknown>,
 ): void {
-  if (changes.size === 1) {
-    const first = changes.entries().next().value
-    if (first) target.set(first[0], first[1])
-    return
-  }
-
   const snapshots: BindingSnapshot[] = []
   for (const name of changes.keys()) {
     const existed = target.has(name)
@@ -345,7 +339,7 @@ export function createRuntimeEnvironment(
   const data: Array<Readonly<Record<string, unknown>>> = []
   const capabilities: Array<Readonly<Record<string, unknown>>> = []
   let variables: BindingStore | undefined
-  let legacyWriteTarget: object | undefined
+  let recordInput: { target: object; prepared: Readonly<Record<string, unknown>> } | undefined
 
   for (const [index, input] of inputs.entries()) {
     const label = index === 0 ? 'Base evaluation context' : 'Evaluation context'
@@ -368,16 +362,17 @@ export function createRuntimeEnvironment(
       }
       if (input.variables) variables = input.variables
     } else {
-      data.push(prepareContextRecord(input, opts.contextPolicy, label))
-      legacyWriteTarget = input
+      const prepared = prepareContextRecord(input, opts.contextPolicy, label)
+      data.push(prepared)
+      recordInput = { target: input, prepared }
     }
   }
 
   const writes = opts.writes ?? DEFAULT_CONTEXT_WRITE_MODE
   const overlay = writes === 'overlay' ? createNullPrototypeRecord() : undefined
   let transaction: TransactionBindingStore | undefined
-  if (!variables && legacyWriteTarget && (writes === 'commit' || writes === 'transaction')) {
-    const target = recordStore(legacyWriteTarget)
+  if (!variables && recordInput && (writes === 'commit' || writes === 'transaction')) {
+    const target = recordStore(recordInput.target)
     if (writes === 'commit') {
       const isolation = resolveContextPolicy(opts.contextPolicy).isolation
       if (isolation !== 'reference') {
@@ -385,8 +380,7 @@ export function createRuntimeEnvironment(
       }
       variables = target
     } else {
-      const snapshot = data[data.length - 1] ?? legacyWriteTarget
-      transaction = createTransactionStore(recordStore(snapshot), target)
+      transaction = createTransactionStore(recordStore(recordInput.prepared), target)
       variables = transaction
     }
   } else if (writes === 'transaction' && variables) {
