@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'vitest'
+import { compileExpression, evaluate, parseExpression } from '../src/index.js'
 import {
   ASSIGNMENT_OPERATOR_INFO,
   BINARY_OPERATOR_INFO,
   LOGICAL_OPERATOR_INFO,
   UNARY_OPERATOR_INFO,
   UPDATE_OPERATOR_INFO,
-} from '../src/expr/operators.js'
-import { compileExpression, evaluate, parseExpression } from '../src/index.js'
+} from '../src/operators.js'
 
 describe('operator registry contracts', () => {
   test('parses every registered binary operator', () => {

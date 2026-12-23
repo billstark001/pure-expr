@@ -9,7 +9,7 @@ import {
   JSParseError,
   ownPropertyAccess,
   parseExpression,
-} from '../src/expr/index.js'
+} from '../src/index.js'
 
 // #region Test helpers
 
