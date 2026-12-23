@@ -33,7 +33,8 @@ export function buildTemplateAstNode(
       return {
         type: 'TemplateElement',
         tail: index === data.quasis.length - 1,
-        value: quasi,
+        // The lexer preserves source spelling. ECMAScript template raw values normalize CR and CRLF.
+        value: { raw: quasi.raw.replace(/\r\n?/g, '\n'), cooked: quasi.cooked },
         start: range.start,
         end: range.end,
       }

@@ -3,9 +3,11 @@ import {
   CC_B_LOWER,
   CC_BACKSLASH,
   CC_BACKTICK,
+  CC_CR,
   CC_DOLLAR,
   CC_F_LOWER,
   CC_LEFT_BRACE,
+  CC_LF,
   CC_N_LOWER,
   CC_R_LOWER,
   CC_RIGHT_BRACE,
@@ -23,6 +25,11 @@ export function cookTemplate(raw: string): string | null {
 
   for (let index = 0; index < raw.length; index++) {
     const code = raw.charCodeAt(index)
+    if (code === CC_CR) {
+      if (raw.charCodeAt(index + 1) === CC_LF) index++
+      cooked += '\n'
+      continue
+    }
     if (code !== CC_BACKSLASH) {
       cooked += raw[index]
       continue
@@ -134,7 +141,7 @@ export function cookTemplate(raw: string): string | null {
 
 function consumeLineContinuation(raw: string, index: number): number {
   const code = raw.charCodeAt(index)
-  if (code === 0x0d && raw.charCodeAt(index + 1) === 0x0a) return index + 1
+  if (code === CC_CR && raw.charCodeAt(index + 1) === CC_LF) return index + 1
   return isLineTerminatorCode(code) ? index : -1
 }
 

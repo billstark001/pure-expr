@@ -158,7 +158,8 @@ export class JSLexer {
         return this.makeToken('string', value, start, this.pos)
       }
 
-      if (isLineTerminatorCode(code)) {
+      // Quoted strings permit literal U+2028 and U+2029.
+      if (code === CC_CR || code === CC_LF) {
         throw new JSLexError('Unterminated string literal', start, this.src, 'unterminated')
       }
 

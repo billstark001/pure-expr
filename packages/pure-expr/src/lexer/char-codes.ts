@@ -109,10 +109,17 @@ export function isTriviaWhitespaceCode(code: number): boolean {
   return (
     code === CC_SPACE ||
     code === CC_TAB ||
-    code === CC_CR ||
-    code === CC_LF ||
     code === CC_FF ||
-    code === CC_VT
+    code === CC_VT ||
+    isLineTerminatorCode(code) ||
+    // ECMAScript also accepts the BOM and Unicode space separators (Zs).
+    code === 0xfeff ||
+    code === 0x00a0 ||
+    code === 0x1680 ||
+    (code >= 0x2000 && code <= 0x200a) ||
+    code === 0x202f ||
+    code === 0x205f ||
+    code === 0x3000
   )
 }
 
