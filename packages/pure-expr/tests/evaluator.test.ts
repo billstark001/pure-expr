@@ -51,7 +51,11 @@ describe('evaluator', () => {
   test('precedence: * over +', () => expect(ev('2 + 3 * 4')).toBe(14))
   test('precedence: grouping overrides', () => expect(ev('(2 + 3) * 4')).toBe(20))
   test('precedence: ** right-assoc', () => expect(ev('2 ** 3 ** 2')).toBe(512)) // 2**(3**2)=512
-  test('precedence: unary before **', () => expect(ev('-2 ** 2')).toBe(-4)) // -(2**2)
+  test('parentheses distinguish negation from a negative exponentiation base', () => {
+    expect(() => ev('-2 ** 2')).toThrow(JSParseError)
+    expect(ev('-(2 ** 2)')).toBe(-4)
+    expect(ev('(-2) ** 2')).toBe(4)
+  })
   test('precedence: bitwise < arithmetic', () => expect(ev('1 + 2 | 4')).toBe(7)) // (1+2)|4
   test('left-assoc subtraction', () => expect(ev('10 - 3 - 2')).toBe(5))
   test('comparison chains', () => expect(ev('1 < 2 === true')).toBe(true))

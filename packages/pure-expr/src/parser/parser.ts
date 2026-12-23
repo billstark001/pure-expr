@@ -79,7 +79,7 @@ export class JSExpressionParser {
   private pos = 0
   private budget: ParseBudget
   private rolledBack = false
-  private readonly parenthesizedNodes = new WeakSet<ExpressionNode>()
+  private parenthesizedNodes = new WeakSet<ExpressionNode>()
   private readonly src: string
 
   constructor(
@@ -137,8 +137,12 @@ export class JSExpressionParser {
       const t = this.peek()!
       throw new JSParseError(`Unexpected token '${t.value}' after expression`, t, this.src)
     }
-    this.validateBudget(node, 'expression')
-    validateTopicUsage(node, this.parenthesizedNodes, this.src)
+    // Template interpolations inherit the enclosing topic and are checked
+    // as part of the completed tree, including all surrounding parentheses.
+    if (!this.budget.isNested) {
+      this.validateBudget(node, 'expression')
+      validateTopicUsage(node, this.parenthesizedNodes, this.src)
+    }
     return node
   }
 
@@ -186,7 +190,7 @@ export class JSExpressionParser {
   ): void {
     // Token offsets may refer to a larger host document or start mid-source.
     checkLimit('source length', this.lastEnd() - this.tokens[0].start, this.opts.maxSourceLength)
-    validateSyntaxBudget(node, this.budget.isNested ? this.budget.options : this.opts, kind)
+    validateSyntaxBudget(node, this.opts, kind)
   }
 
   // #endregion
@@ -477,6 +481,18 @@ export class JSExpressionParser {
           const info = getInfixOperatorInfo(t.value)
           if (!info || info.precedence < minPrec) break
 
+          if (
+            t.value === '**' &&
+            (left.type === 'UnaryExpression' || left.type === 'AwaitExpression') &&
+            !this.parenthesizedNodes.has(left)
+          ) {
+            throw new JSParseError(
+              'Parenthesize the unary expression on the left of ** or the exponentiation itself',
+              t,
+              this.src,
+            )
+          }
+
           this.advance()
           const nextMin = info.associativity === 'right' ? info.precedence : info.precedence + 1
           const right = this.parseNestedExpr(nextMin)
@@ -719,7 +735,7 @@ export class JSExpressionParser {
 
       if (isUnarySymbolOperator(t.value)) {
         this.advance()
-        const argument = this.parseNestedExpr(PREC.EXP)
+        const argument = this.parseNestedExpr(PREC.UNARY)
         return {
           type: 'UnaryExpression',
           operator: t.value,
@@ -853,6 +869,7 @@ export class JSExpressionParser {
     return buildTemplateAstNode(tok, tagged, this.src, (exprTokens) => {
       const parser = new JSExpressionParser(exprTokens, this.opts, this.src)
       parser.budget = this.budget
+      parser.parenthesizedNodes = this.parenthesizedNodes
       return this.budget.nested(() => parser.parseInternal(true, false))
     })
   }

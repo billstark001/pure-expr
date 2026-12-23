@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vitest'
 
-import { compileExpression, evaluate, parseExpression } from '../src/index.js'
+import {
+  compileExpression,
+  evaluate,
+  JSParseError,
+  parseExpression,
+  scanExpression,
+} from '../src/index.js'
 import {
   ASSIGNMENT_OPERATOR_INFO,
   BINARY_OPERATOR_INFO,
@@ -138,6 +144,38 @@ describe('operator registry contracts', () => {
       expect(() => evaluate(source)).toThrow(error)
       expect(() => compileExpression(source).evaluate()).toThrow(error)
     }
+  })
+
+  test.each(['-', '+', '!', '~', 'typeof ', 'void ', 'await '])(
+    'rejects an unparenthesized %s operand on the left of **',
+    (prefix) => {
+      const source = prefix + 'x ** 2'
+      const options = { allowAwait: true }
+      expect(() => parseExpression(source, options)).toThrow(JSParseError)
+      expect(() => compileExpression(source, options)).toThrow('Parenthesize')
+      expect(() => scanExpression(source, { ...options, incomplete: 'rollback' })).toThrow(
+        JSParseError,
+      )
+      expect(parseExpression('(' + prefix + 'x) ** 2', options).type).toBe('BinaryExpression')
+    },
+  )
+
+  test('allows unary exponents while preserving right associativity', () => {
+    expect(evaluate('2 ** -2')).toBe(0.25)
+    expect(compileExpression('2 ** -(2 ** 2)').evaluate()).toBe(1 / 16)
+    expect(compileExpression('(-2) ** 2 ** 3').evaluate()).toBe(256)
+    expect(() => parseExpression('2 ** -2 ** 2')).toThrow(JSParseError)
+    expect(() => parseExpression('-(x) ** 2')).toThrow(JSParseError)
+  })
+
+  test('template substitutions share topic scope and preserve explicit grouping', () => {
+    expect(evaluate('2 |> `value: ${%}`')).toBe('value: 2')
+    expect(compileExpression('`${2 |> (% ? 1 : 0)}`').evaluate()).toBe('1')
+    expect(evaluate('2 |> `${`${% + 1}`}`')).toBe('3')
+    expect(() => parseExpression('`${%}`')).toThrow('only allowed inside a pipeline')
+    expect(() => parseExpression('`${2 |> % ? 1 : 0}`')).toThrow('unparenthesized')
+    expect(() => parseExpression('`${-2 ** 2}`')).toThrow(JSParseError)
+    expect(evaluate('`${(-2) ** 2}`')).toBe('4')
   })
 
   const logicalCases: ReadonlyArray<readonly [string, unknown, unknown, unknown]> = [
