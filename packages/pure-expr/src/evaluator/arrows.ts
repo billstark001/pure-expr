@@ -1,10 +1,16 @@
 import type {
+  ArrayPattern,
   ArrowFunctionExpression,
   BindingPattern,
   ExpressionNode,
   Identifier,
 } from '../node-types.js'
-import { createObjectLiteralResult, defineLocalBinding, getObjectLiteralMode } from './context.js'
+import {
+  createObjectLiteralResult,
+  defineLocalBinding,
+  getObjectLiteralMode,
+  isObjectLike,
+} from './context.js'
 import { readProperty } from './operations.js'
 import { BLOCKED_PROPS } from './security.js'
 import { consumeStep } from './state.js'
@@ -131,20 +137,8 @@ export function compileArrowBinding(
       const elements = binding.elements.map((element) =>
         element === null ? null : compileArrowBinding(element, compileNode),
       )
-      return (value, state) => {
-        const values = iterableBindingValues(value)
-        let index = 0
-        for (let elementIndex = 0; elementIndex < binding.elements.length; elementIndex += 1) {
-          const bindingElement = binding.elements[elementIndex]
-          const bind = elements[elementIndex]
-          if (bindingElement?.type === 'RestElement') {
-            bind!(values.slice(index), state)
-            return
-          }
-          if (bind) bind(values[index], state)
-          index += 1
-        }
-      }
+      return (value, state) =>
+        bindArrayPattern(binding, value, state, (_, index, item) => elements[index]!(item, state))
     }
 
     case 'ObjectPattern': {
@@ -245,19 +239,10 @@ export function bindArrowBinding(
       bindArrowBinding(binding.argument, value, state, evalNode)
       return
 
-    case 'ArrayPattern': {
-      const values = iterableBindingValues(value)
-      let index = 0
-      for (const element of binding.elements) {
-        if (element?.type === 'RestElement') {
-          bindArrowBinding(element.argument, values.slice(index), state, evalNode)
-          return
-        }
-        if (element) bindArrowBinding(element, values[index], state, evalNode)
-        index += 1
-      }
-      return
-    }
+    case 'ArrayPattern':
+      return bindArrayPattern(binding, value, state, (element, _, item) =>
+        bindArrowBinding(element, item, state, evalNode),
+      )
 
     case 'ObjectPattern': {
       if (value == null) {
@@ -295,14 +280,66 @@ export function bindArrowBinding(
   }
 }
 
-function iterableBindingValues(value: unknown): unknown[] {
-  if (
-    value == null ||
-    typeof (value as Record<PropertyKey, unknown>)[Symbol.iterator] !== 'function'
-  ) {
-    throw new JSEvalError('Array binding patterns require an iterable value')
+function bindArrayPattern(
+  pattern: ArrayPattern,
+  value: unknown,
+  state: EvalState,
+  bind: (element: BindingPattern, index: number, item: unknown) => void,
+): void {
+  const method = (value as Record<PropertyKey, unknown> | null)?.[Symbol.iterator]
+  if (typeof method !== 'function') {
+    throw new JSEvalError('Array binding patterns require an iterable value', pattern)
   }
-  return Array.from(value as Iterable<unknown>)
+  const iterator: unknown = Reflect.apply(method, value, [])
+  if (!isObjectLike(iterator)) throw new TypeError('Iterator must be an object')
+  const next = Reflect.get(iterator, 'next')
+  let done = false
+
+  function read(skip = false): unknown {
+    if (done) return undefined
+    // A failure in next(), done or value ends iteration without IteratorClose.
+    done = true
+    const result = Reflect.apply(next, iterator, []) as IteratorResult<unknown>
+    if (!isObjectLike(result)) throw new TypeError('Iterator result must be an object')
+    if (result.done) return undefined
+    const item = skip ? undefined : result.value
+    done = false
+    consumeStep(state, pattern)
+    return item
+  }
+
+  const close = () => {
+    const finish = Reflect.get(iterator, 'return')
+    if (finish != null && !isObjectLike(Reflect.apply(finish, iterator, []))) {
+      throw new TypeError('Iterator return must produce an object')
+    }
+  }
+
+  try {
+    for (const [index, element] of pattern.elements.entries()) {
+      if (element?.type === 'RestElement') {
+        const rest: unknown[] = []
+        while (!done) {
+          const item = read()
+          if (!done) rest.push(item)
+        }
+        bind(element, index, rest)
+      } else {
+        const item = read(element === null)
+        if (element) bind(element, index, item)
+      }
+    }
+  } catch (error) {
+    if (!done) {
+      try {
+        close()
+      } catch {
+        // IteratorClose preserves the original binding or budget error.
+      }
+    }
+    throw error
+  }
+  if (!done) close()
 }
 
 function getBindingKey(
