@@ -5,6 +5,13 @@ on:
     types: [published]
   workflow_dispatch:
     inputs:
+      package:
+        description: Workspace package to publish
+        required: true
+        type: choice
+        options:
+          - pure-expr
+          - '@pure-expr/template'
       ref:
         description: Git ref to publish
         required: false
@@ -18,7 +25,7 @@ on:
       dry_run:
         description: Run npm publish in dry-run mode
         required: false
-        default: false
+        default: true
         type: boolean
 
 concurrency:
@@ -26,14 +33,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PNPM_VERSION: 12
-  NODE_VERSION: 22
-  PUBLISH_REF:
-    ${{ github.event_name == 'release' && github.event.release.tag_name
-    || inputs.ref }}
-  NPM_DIST_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.npm_tag || 'latest' }}
-  IS_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
-  HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
+  NPM_DIST_TAG: ${{ inputs.npm_tag || 'latest' }}
+  IS_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
 
 jobs:
   publish:
@@ -44,67 +45,87 @@ jobs:
 
     steps:
       - name: Check out code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
-          ref: ${{ env.PUBLISH_REF }}
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: ${{ env.PNPM_VERSION }}
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: 24
           cache: pnpm
+          registry-url: https://registry.npmjs.org/
 
-      - name: Print publish target
+      - name: Select one package and validate the release tag
+        id: target
         shell: bash
+        env:
+          PACKAGE_NAME: ${{ inputs.package }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          echo "ref=$PUBLISH_REF"
-          echo "dist-tag=$NPM_DIST_TAG"
-          echo "dry-run=$IS_DRY_RUN"
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            PACKAGE_NAME="${RELEASE_TAG%@*}"
+          fi
+          case "$PACKAGE_NAME" in
+            pure-expr) dir=packages/pure-expr ;;
+            @pure-expr/template) dir=packages/template ;;
+            *) echo "Unknown workspace package: $PACKAGE_NAME" >&2; exit 1 ;;
+          esac
+
+          spec=$(node -p "const p = require('./$dir/package.json'); p.name + '@' + p.version")
+          if [[ "${spec%@*}" != "$PACKAGE_NAME" || ( "$GITHUB_EVENT_NAME" == release && "$RELEASE_TAG" != "$spec" ) ]]; then
+            echo "Expected $spec from $dir/package.json" >&2
+            exit 1
+          fi
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "spec=$spec" >> "$GITHUB_OUTPUT"
+          echo "Target $spec, dist-tag $NPM_DIST_TAG, dry-run $IS_DRY_RUN"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Configure npm authentication
-        if: env.HAS_NPM_TOKEN == 'true'
-        shell: bash
-        run: |
-          printf '//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" > "$HOME/.npmrc"
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-      - name: Validate package
+      - name: Verify the entire workspace
         run: pnpm run ci
 
-      - name: Read package metadata
-        id: package
-        shell: bash
-        run: |
-          echo "name=$(node -p \"require('./package.json').name\")" >> "$GITHUB_OUTPUT"
-          echo "version=$(node -p \"require('./package.json').version\")" >> "$GITHUB_OUTPUT"
+      # pnpm replaces workspace: dependency ranges with publishable semver ranges.
+      - name: Pack the selected package
+        env:
+          PACKAGE_DIR: ${{ steps.target.outputs.dir }}
+        run: pnpm --dir "$PACKAGE_DIR" pack --out "$RUNNER_TEMP/release.tgz"
 
-      - name: Ensure version is not already published
+      - name: Check the package version and core dependency on npm
         if: env.IS_DRY_RUN != 'true'
         shell: bash
+        env:
+          PACKAGE_SPEC: ${{ steps.target.outputs.spec }}
         run: |
-          package_name='${{ steps.package.outputs.name }}'
-          package_version='${{ steps.package.outputs.version }}'
-          if npm view "$package_name@$package_version" version >/dev/null 2>&1; then
-            echo "npm already has $package_name@$package_version"
+          if result=$(npm view "$PACKAGE_SPEC" version 2>&1); then
+            echo "npm already has $PACKAGE_SPEC" >&2
+            exit 1
+          elif [[ "$result" != *E404* ]]; then
+            echo "$result" >&2
             exit 1
           fi
 
-      - name: Publish package
-        shell: bash
-        run: |
-          publish_args=(publish --access public --tag "$NPM_DIST_TAG")
-          if [[ "$IS_DRY_RUN" == "true" ]]; then
-            publish_args+=(--dry-run)
-          else
-            publish_args+=(--provenance)
+          if [[ "$PACKAGE_SPEC" == @pure-expr/template@* ]]; then
+            range=$(tar -xOf "$RUNNER_TEMP/release.tgz" package/package.json |
+              node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).dependencies['pure-expr']")
+            npm view "pure-expr@$range" version
           fi
-          npm "${publish_args[@]}"
+
+      - name: Publish the selected tarball
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          args=(publish "$RUNNER_TEMP/release.tgz" --access public --tag="$NPM_DIST_TAG")
+          if [[ "$IS_DRY_RUN" == true ]]; then
+            args+=(--dry-run)
+          else
+            args+=(--provenance)
+          fi
+          npm "${args[@]}"
