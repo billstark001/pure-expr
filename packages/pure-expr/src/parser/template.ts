@@ -1,5 +1,5 @@
 import type { JSToken } from '../lexer/types.js'
-import { JSParseError } from './errors.js'
+import { JSIncompleteParseError, JSParseError } from './errors.js'
 import type { ExpressionNode, TemplateLiteral } from './node-types.js'
 
 export function buildTemplateAstNode(
@@ -17,7 +17,9 @@ export function buildTemplateAstNode(
     try {
       return parseExpressionTokens(exprTokens)
     } catch (error) {
-      if (error instanceof JSParseError) throw error
+      // A template token already includes the closing brace. Appending more
+      // source cannot complete a malformed substitution.
+      if (error instanceof JSParseError && !(error instanceof JSIncompleteParseError)) throw error
       throw new JSParseError(
         `Error in template expression #${index + 1}: ${(error as Error).message}`,
         tok,

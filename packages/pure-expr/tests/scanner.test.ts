@@ -62,6 +62,25 @@ describe('expression scanner', () => {
     })
   })
 
+  test.each([
+    'a && !b',
+    'a ? !b : !!c',
+    'a => !a',
+    'typeof !value',
+    '!!ok',
+    'obj.in',
+    'fn()',
+    'a |> %',
+  ])('distinguishes unary ! from trailing punctuation in %s', (prefix) => {
+    const result = scanExpression(prefix + '! done', { profile: 'interpolation' })
+    expect(result).toMatchObject({
+      expression: parseExpression(prefix),
+      end: prefix.length,
+      next: prefix.length,
+      stoppedBy: 'boundary',
+    })
+  })
+
   test.each(['value +', 'object.', 'fn(', 'flag ? yes :', 'value =>'])(
     'lets callers roll back an incomplete continuation in %s',
     (source) => {
@@ -72,6 +91,57 @@ describe('expression scanner', () => {
       expect(result.next).toBeGreaterThanOrEqual(result.end)
     },
   )
+
+  test.each([
+    ['a + b *', 'a + b'],
+    ['a + b.c(', 'a + b.c'],
+    ['a + (b) * (c +', 'a + (b)'],
+    ['a ** b **', 'a ** b'],
+    ['a in obj.', 'a in obj'],
+    ['a && !b?.', 'a && !b'],
+    ['typeof a.b[', 'typeof a.b'],
+    ['await value.', 'await value'],
+    ['++i.', '++i'],
+    ['a, b +', 'a, b'],
+    ['x = y +', 'x = y'],
+    ['ok ? first : second *', 'ok ? first : second'],
+    ['x => x +', 'x => x'],
+    ['() => value.', '() => value'],
+    ['a |> % +', 'a |> %'],
+    ['a |> fn(', 'a'],
+    ['a + (b *', 'a'],
+    ['a ? b +', 'a'],
+    ['a, () =>', 'a'],
+  ])('rolls %s back to the last complete prefix %s', (source, prefix) => {
+    const options = { allowAssignments: true, allowAwait: true }
+    expect(() => scanExpression(source, options)).toThrow(JSIncompleteParseError)
+    const result = scanExpression(source, { ...options, incomplete: 'rollback' })
+    expect(result).toEqual({
+      expression: parseExpression(prefix, options),
+      start: 0,
+      end: prefix.length,
+      next: prefix.length + (source[prefix.length] === ' ' ? 1 : 0),
+      stoppedBy: 'incomplete',
+    })
+  })
+
+  test('preserves offsets and applies separate scan and AST budgets on rollback', () => {
+    const source = 'prefix a + b *'
+    const options = { start: 7, incomplete: 'rollback', locations: true } as const
+    const result = scanExpression(source, { ...options, maxSourceLength: 7, maxAstNodes: 3 })
+    expect(result).toMatchObject({
+      start: 7,
+      end: 12,
+      next: 13,
+      expression: { loc: { start: { column: 7 }, end: { column: 12 } } },
+    })
+    expect(() => scanExpression(source, { ...options, maxAstNodes: 2 })).toThrow(
+      'maximum AST node count',
+    )
+    expect(() => scanExpression(source, { ...options, maxSourceLength: 6 })).toThrow(
+      'maximum source length',
+    )
+  })
 
   test('reports the complete consumed range for parenthesized roots', () => {
     const result = scanExpression('(value), text', { profile: 'interpolation' })
@@ -87,6 +157,15 @@ describe('expression scanner', () => {
       'Unterminated string literal',
     )
   })
+
+  test.each(['a + b * * c', 'a + b[)]', 'a + `${b +}`', 'a |> fn'])(
+    'keeps hard syntax errors in %s even with rollback enabled',
+    (source) => {
+      expect(() => scanExpression(source, { incomplete: 'rollback' })).toThrow(
+        expect.objectContaining({ name: 'JSParseError' }),
+      )
+    },
+  )
 
   test('supports contextual keyword boundaries without changing expression grammar', () => {
     const result = scanExpression('item of collection.filter(active)', { boundary: stopAtOf })
@@ -141,6 +220,15 @@ describe('binding-pattern parser and scanner', () => {
 
   test('supports strict and rollback behavior for binding defaults', () => {
     expect(() => scanBindingPattern('value =')).toThrow(JSIncompleteParseError)
+    expect(() => scanBindingPattern('value = a + * b', { incomplete: 'rollback' })).toThrow(
+      "Unexpected token '*'",
+    )
+    expect(scanBindingPattern('value = a +', { incomplete: 'rollback' })).toMatchObject({
+      pattern: { type: 'Identifier', name: 'value' },
+      end: 5,
+      next: 6,
+      stoppedBy: 'incomplete',
+    })
     expect(scanBindingPattern('value =', { incomplete: 'rollback' })).toMatchObject({
       pattern: { type: 'Identifier', name: 'value' },
       end: 5,

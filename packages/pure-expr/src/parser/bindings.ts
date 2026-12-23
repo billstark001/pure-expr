@@ -24,7 +24,7 @@ export interface ParserBindingDelegate {
   lastEnd(): number
   expect(kind: JSTokenKind, msg?: string): JSToken
   expectOp(raw: string, msg?: string): JSToken
-  parseAssignmentExpr(): ExpressionNode
+  parseAssignmentExpr(rollbackOnIncomplete?: boolean): ExpressionNode
   hasLineTerminatorBetween(start: number | undefined, end: number | undefined): boolean
 }
 
@@ -59,7 +59,10 @@ export function isArrowFunctionStart(delegate: ParserBindingDelegate): boolean {
   return false
 }
 
-export function parseArrowFunction(delegate: ParserBindingDelegate): ArrowFunctionExpression {
+export function parseArrowFunction(
+  delegate: ParserBindingDelegate,
+  rollbackOnIncomplete = false,
+): ArrowFunctionExpression {
   if (delegate.opts.allowArrowFunctions === false) {
     throw new JSParseError(
       'Arrow functions are not enabled in this context',
@@ -88,7 +91,7 @@ export function parseArrowFunction(delegate: ParserBindingDelegate): ArrowFuncti
     )
   }
 
-  const body = delegate.parseAssignmentExpr()
+  const body = delegate.parseAssignmentExpr(rollbackOnIncomplete)
   return {
     type: 'ArrowFunctionExpression',
     params,

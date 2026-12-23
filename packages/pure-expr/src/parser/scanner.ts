@@ -1,4 +1,4 @@
-import { JSLexer } from '../lexer/lexer.js'
+import { canEndExpression, JSLexer } from '../lexer/lexer.js'
 import { JSLexError, type JSToken } from '../lexer/types.js'
 import { JSParseError, type JSParserOptions } from './errors.js'
 
@@ -88,7 +88,7 @@ export function collectScanTokens(
 
     if (
       tokens.length > 0 &&
-      (isProfileBoundary(profile, context) || options.boundary?.(context) === true)
+      (isProfileBoundary(profile, context, tokens) || options.boundary?.(context) === true)
     ) {
       return {
         tokens,
@@ -117,13 +117,18 @@ function isStructuralBoundary(token: JSToken, delimiters: readonly string[]): bo
   )
 }
 
-function isProfileBoundary(profile: JSScanProfile, context: JSScanBoundaryContext): boolean {
+function isProfileBoundary(
+  profile: JSScanProfile,
+  context: JSScanBoundaryContext,
+  tokens: readonly JSToken[],
+): boolean {
   if (profile !== 'interpolation' || context.depth !== 0 || context.token.kind !== 'op') {
     return false
   }
 
   const { source, token } = context
-  if (token.value === ',' || token.value === ';' || token.value === '!') return true
+  if (token.value === ',' || token.value === ';') return true
+  if (token.value === '!') return canEndExpression(tokens)
   if (token.value !== '.') return false
 
   // Member access in this lexer requires an immediately following ASCII identifier.

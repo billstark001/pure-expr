@@ -202,7 +202,7 @@ function validateArrowReferences(node: ExpressionNode, src: string): void {
   }
 }
 
-function validateExpressionTopicUsage(
+export function validateExpressionTopicUsage(
   node: ExpressionNode,
   allowTopic: boolean,
   parenthesizedNodes: WeakSet<ExpressionNode>,

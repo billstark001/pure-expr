@@ -55,6 +55,7 @@ import { buildTemplateAstNode } from './template.js'
 import {
   assertValidLogicalMixing,
   validateBindingTopicUsage,
+  validateExpressionTopicUsage,
   validateTopicUsage,
 } from './validation.js'
 
@@ -103,7 +104,7 @@ export class JSExpressionParser {
     return {
       expression: finalizeAst(node, this.src, this.opts.locations),
       end: this.lastEnd(),
-      nextToken: this.peek(),
+      nextToken: this.tokens[this.pos],
       rolledBack: this.rolledBack,
     }
   }
@@ -119,7 +120,7 @@ export class JSExpressionParser {
     return {
       pattern: finalizeAst(node, this.src, this.opts.locations),
       end: this.lastEnd(),
-      nextToken: this.peek(),
+      nextToken: this.tokens[this.pos],
       rolledBack: this.rolledBack,
     }
   }
@@ -205,7 +206,7 @@ export class JSExpressionParser {
       this.advance()
       let right: ExpressionNode
       try {
-        right = this.parseNestedAssignment()
+        right = this.parseNestedAssignment(rollbackOnIncomplete)
       } catch (error) {
         if (rollbackOnIncomplete && error instanceof JSIncompleteParseError) {
           this.rollbackTo(continuationStart)
@@ -225,8 +226,10 @@ export class JSExpressionParser {
     return left
   }
 
-  private parseNestedAssignment(): ExpressionNode {
-    return this.budget.nested(() => this.parseAssignmentExpr())
+  // A right operand can finish the enclosing prefix. Delimited subexpressions
+  // and the consequent of a ternary must still parse to completion.
+  private parseNestedAssignment(rollbackOnIncomplete = false): ExpressionNode {
+    return this.budget.nested(() => this.parseAssignmentExpr(rollbackOnIncomplete))
   }
 
   private parseAssignmentExpr(rollbackOnIncomplete = false): ExpressionNode {
@@ -234,11 +237,21 @@ export class JSExpressionParser {
       if (!rollbackOnIncomplete) return this.parseArrowFunction()
       const continuationStart = this.pos
       try {
-        return this.parseArrowFunction()
+        return this.parseArrowFunction(true)
       } catch (error) {
         if (!(error instanceof JSIncompleteParseError)) throw error
-        this.rollbackTo(continuationStart)
-        return this.parsePipeExpr()
+        // A parameter list can be a valid expression on its own, e.g. (x).
+        // If not, leave the incomplete arrow for its enclosing parser.
+        this.pos = continuationStart
+        let prefix: ExpressionNode
+        try {
+          prefix = this.parsePipeExpr()
+        } catch (fallbackError) {
+          if (fallbackError instanceof JSParseError) throw error
+          throw fallbackError
+        }
+        this.rolledBack = true
+        return prefix
       }
     }
     if (!this.opts.allowAssignments) return this.parsePipeExpr(rollbackOnIncomplete)
@@ -255,7 +268,7 @@ export class JSExpressionParser {
         type: 'AssignmentExpression',
         operator: assignment.value,
         left,
-        right: this.parseNestedAssignment(),
+        right: this.parseNestedAssignment(rollbackOnIncomplete),
         start: left.start,
         end: this.lastEnd(),
       }
@@ -276,13 +289,21 @@ export class JSExpressionParser {
       const pipe = this.advance()!
       let right: ExpressionNode
       try {
-        right = this.parseNestedAssignment()
+        right = this.parseNestedAssignment(rollbackOnIncomplete)
       } catch (error) {
         if (rollbackOnIncomplete && error instanceof JSIncompleteParseError) {
           this.rollbackTo(continuationStart)
           break
         }
         throw error
+      }
+      // An unfinished call may have contained the only topic in the pipe.
+      if (this.rolledBack) {
+        validateSyntaxBudget(right, this.budget.options, 'expression')
+        if (validateExpressionTopicUsage(right, true, this.parenthesizedNodes, this.src) === 0) {
+          this.rollbackTo(continuationStart)
+          break
+        }
       }
       left = {
         type: 'PipelineExpression',
@@ -305,7 +326,7 @@ export class JSExpressionParser {
     try {
       const consequent = this.parseNestedAssignment()
       this.expectOp(':', 'Expected `:` in ternary expression')
-      const alternate = this.parseNestedAssignment()
+      const alternate = this.parseNestedAssignment(rollbackOnIncomplete)
 
       return {
         type: 'ConditionalExpression',
@@ -328,13 +349,13 @@ export class JSExpressionParser {
     return this.parseExpr(PREC.NULLCOAL, rollbackOnIncomplete)
   }
 
-  private parseNestedExpr(minPrec: number): ExpressionNode {
-    return this.budget.nested(() => this.parseExpr(minPrec))
+  private parseNestedExpr(minPrec: number, rollbackOnIncomplete = false): ExpressionNode {
+    return this.budget.nested(() => this.parseExpr(minPrec, rollbackOnIncomplete))
   }
 
   // parseExpr(minPrec) — standard Pratt loop
   private parseExpr(minPrec: number, rollbackOnIncomplete = false): ExpressionNode {
-    let left = this.parsePrimary()
+    let left = this.parsePrimary(rollbackOnIncomplete)
 
     for (;;) {
       const t = this.peek()
@@ -453,7 +474,7 @@ export class JSExpressionParser {
           const prec = BINARY_OPERATOR_INFO[t.value].precedence
           if (prec < minPrec) break
           this.advance()
-          const right = this.parseNestedExpr(prec + 1)
+          const right = this.parseNestedExpr(prec + 1, rollbackOnIncomplete)
           left = {
             type: 'BinaryExpression',
             operator: t.value,
@@ -495,7 +516,7 @@ export class JSExpressionParser {
 
           this.advance()
           const nextMin = info.associativity === 'right' ? info.precedence : info.precedence + 1
-          const right = this.parseNestedExpr(nextMin)
+          const right = this.parseNestedExpr(nextMin, rollbackOnIncomplete)
 
           // Logical operators get their own node type
           if (isLogicalOperator(t.value)) {
@@ -605,7 +626,7 @@ export class JSExpressionParser {
   // #region Primary parsing
 
   // parsePrimary — null-denotation (prefix position)
-  private parsePrimary(): ExpressionNode {
+  private parsePrimary(rollbackOnIncomplete: boolean): ExpressionNode {
     const t = this.peek()
     if (!t) throw new JSIncompleteParseError('Unexpected end of expression')
 
@@ -700,7 +721,7 @@ export class JSExpressionParser {
       // Unary keyword operators
       if (isUnaryKeywordOperator(t.value)) {
         this.advance()
-        const argument = this.parseNestedExpr(PREC.UNARY)
+        const argument = this.parseNestedExpr(PREC.UNARY, rollbackOnIncomplete)
         return {
           type: 'UnaryExpression',
           operator: t.value,
@@ -718,7 +739,7 @@ export class JSExpressionParser {
             this.src,
           )
         this.advance()
-        const argument = this.parseNestedExpr(PREC.UNARY)
+        const argument = this.parseNestedExpr(PREC.UNARY, rollbackOnIncomplete)
         return { type: 'AwaitExpression', argument, start: t.start, end: this.lastEnd() }
       }
 
@@ -735,7 +756,7 @@ export class JSExpressionParser {
 
       if (isUnarySymbolOperator(t.value)) {
         this.advance()
-        const argument = this.parseNestedExpr(PREC.UNARY)
+        const argument = this.parseNestedExpr(PREC.UNARY, rollbackOnIncomplete)
         return {
           type: 'UnaryExpression',
           operator: t.value,
@@ -755,7 +776,7 @@ export class JSExpressionParser {
           )
         }
         this.advance()
-        const argument = this.parseNestedExpr(PREC.UNARY)
+        const argument = this.parseNestedExpr(PREC.UNARY, rollbackOnIncomplete)
         this.assertWritableTarget(argument, t, 'updated')
         return {
           type: 'UpdateExpression',
@@ -843,7 +864,7 @@ export class JSExpressionParser {
       lastEnd: () => this.lastEnd(),
       expect: (kind, msg) => this.expect(kind, msg),
       expectOp: (raw, msg) => this.expectOp(raw, msg),
-      parseAssignmentExpr: () => this.parseNestedAssignment(),
+      parseAssignmentExpr: (rollback) => this.parseNestedAssignment(rollback),
       hasLineTerminatorBetween: (start, end) => this.hasLineTerminatorBetween(start, end),
     }
   }
@@ -852,8 +873,8 @@ export class JSExpressionParser {
     return detectArrowFunctionStart(this.createBindingDelegate())
   }
 
-  private parseArrowFunction(): ArrowFunctionExpression {
-    return parseArrowFunctionWithBindings(this.createBindingDelegate())
+  private parseArrowFunction(rollbackOnIncomplete = false): ArrowFunctionExpression {
+    return parseArrowFunctionWithBindings(this.createBindingDelegate(), rollbackOnIncomplete)
   }
 
   // #endregion
@@ -903,6 +924,9 @@ export class JSExpressionParser {
   }
 
   private peek(offset = 0): JSToken | undefined {
+    // Once an operand rolls back, outer precedence levels must leave the
+    // same continuation untouched for the caller.
+    if (this.rolledBack) return undefined
     return this.tokens[this.pos + offset]
   }
   private advance(): JSToken | undefined {
