@@ -86,7 +86,7 @@ export type PropertyAccessKind = 'property' | 'method'
 
 export interface PropertyAccessContext {
   target: unknown
-  key: string
+  key: string | symbol
   kind: PropertyAccessKind
   node: AstNode
 }

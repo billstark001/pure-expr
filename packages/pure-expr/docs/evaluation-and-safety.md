@@ -31,7 +31,7 @@ evaluate(
 - `writes`: control writes with `deny`, `overlay`, `commit`, or `transaction`; member writes are limited to `commit`
 - `objectLiteralMode`: control object-spread hardening with `none`, `filter-blocked`, `plain-object-only`, or `safe`
 - `isCallableAllowed`: customize which functions, methods, and template tags may execute
-- `propertyAccess`: customize every property and method read; use `ownPropertyAccess` to reject inherited properties
+- `propertyAccess`: customize member and method reads, object destructuring, object rest, and object spread. Keys can be strings or symbols. Use `ownPropertyAccess` to reject inherited properties.
 - `taggedTemplateArrayMode`: use spec-like frozen cached template objects by default, or `loose` for the older plain-array emulation
 
 Parser switches and AST budgets are listed in [Expressions](expressions.md#parser-options).
@@ -87,7 +87,9 @@ pending.changes // ReadonlyMap { 'score' => 3 }
 pending.commit() // storyVariables.score is now 3
 ```
 
-Transaction commits restore earlier writes if a later `BindingStore.set` fails. Custom stores that can apply a batch atomically should implement the optional `applyChanges(changes)` method; `createBindingStore` provides it automatically.
+Plain record inputs can serve as an implicit variable store. When you use `createEvaluationEnvironment` alone, supply `variables` for both `commit` and `transaction`.
+
+If a `BindingStore.set` fails during a transaction commit, the evaluator attempts to restore all affected bindings, including the one whose write failed. Creating a binding requires `delete` for rollback, even for a single change. A custom store can instead implement the optional `applyChanges(changes)` method to commit atomically. `createBindingStore` provides it automatically.
 
 Identifier bindings support assignment and prefix/postfix update expressions such as `score++` and `--score`. Pass `allowMemberWrites: true` with `writes: 'commit'` to enable targets such as `object.value = 1`, `object.value += 1`, or `object.value++`.
 
@@ -103,7 +105,7 @@ Member writes are rejected in `overlay` and `transaction` modes because mutating
 - Function calls are not fully sandboxed. Host-provided callables require explicit approval through `isCallableAllowed`.
 - Object spread filters blocked keys by default. `objectLiteralMode` can select legacy behavior, plain-object-only spread, or null-prototype safe object literals.
 - Resource controls such as source length, AST budgets, `maxSteps`, `allowCalls`, and `allowRegexLiterals` are opt-in. Arrow callbacks share the originating evaluation's step and call-depth budgets, including callbacks invoked repeatedly by allowed host functions.
-- The runtime step budget counts elements expanded through array and call spread syntax.
+- The runtime step budget counts elements expanded through array and call spread, enumerable keys processed by object spread and rest, and each iterator item consumed by array destructuring (including elisions). A step budget does not bound the cost of an individual operator, built-in, or host callback.
 - Untagged template literals reject invalid escape sequences. Tagged template literals preserve raw text and expose undefined cooked values for those segments.
 - Expression scanning cannot infer author intent when host text is itself a valid continuation. Select the interpolation profile or provide a boundary predicate for ambiguous host syntaxes.
 - `compileExpression(...)` precompiles the complete restricted ESTree into cached evaluator closures. `functionMode: 'performance'` additionally precompiles generated arrow bodies and parameter binders while preserving the same safety and budget semantics.

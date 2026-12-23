@@ -11,8 +11,7 @@ import {
   getObjectLiteralMode,
   isObjectLike,
 } from './context.js'
-import { readProperty } from './operations.js'
-import { BLOCKED_PROPS } from './security.js'
+import { copyDataProperties, readProperty } from './operations.js'
 import { consumeStep } from './state.js'
 import {
   type CompiledArrowBinding,
@@ -168,11 +167,7 @@ export function compileArrowBinding(
 
         if (restName) {
           const restValue = createObjectLiteralResult(getObjectLiteralMode(state.opts))
-          for (const key of Object.keys(source)) {
-            consumeStep(state, rest!.argument)
-            if (excluded!.has(key) || BLOCKED_PROPS.has(key)) continue
-            restValue[key] = source[key]
-          }
+          copyDataProperties(restValue, source, rest!.argument, state, excluded!)
           defineArrowBinding(state, restName, restValue)
         }
       }
@@ -268,11 +263,7 @@ export function bindArrowBinding(
       if (rest) {
         const restName = getRestIdentifier(rest.argument).name
         const restValue = createObjectLiteralResult(getObjectLiteralMode(state.opts))
-        for (const key of Object.keys(source)) {
-          consumeStep(state, rest.argument)
-          if (excluded!.has(key) || BLOCKED_PROPS.has(key)) continue
-          restValue[key] = source[key]
-        }
+        copyDataProperties(restValue, source, rest.argument, state, excluded!)
         defineArrowBinding(state, restName, restValue)
       }
       return

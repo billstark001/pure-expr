@@ -261,8 +261,8 @@ describe('evaluator', () => {
   test('custom property access policy is used for member reads and methods', () => {
     const reads: string[] = []
     const propertyAccess: EvalOptions['propertyAccess'] = ({ target, key, kind }) => {
-      reads.push(`${kind}:${key}`)
-      return (target as Record<string, unknown>)[key]
+      reads.push(`${kind}:${String(key)}`)
+      return (target as Record<PropertyKey, unknown>)[key]
     }
     expect(
       ev(

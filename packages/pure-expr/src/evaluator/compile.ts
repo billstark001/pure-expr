@@ -21,7 +21,7 @@ import {
   safeCall3,
   safeCall4,
 } from './calls.js'
-import { copySpreadProperties, createObjectLiteralResult, getObjectLiteralMode } from './context.js'
+import { createObjectLiteralResult, getObjectLiteralMode } from './context.js'
 import {
   applyAssignmentOperator,
   applyBinaryOperator,
@@ -31,6 +31,7 @@ import {
   assertPropertyAllowed,
   assertWritableMemberReference,
   assignIdentifier,
+  copyDataProperties,
   evaluateLogicalOperator,
   isAssignmentShortCircuited,
   readProperty,
@@ -283,7 +284,7 @@ export function createCompileRuntime(options: CompileRuntimeOptions): CompileRun
         return withCompiledStep(node, (state) => {
           const result = createObjectLiteralResult(getObjectLiteralMode(state.opts))
           for (const property of properties) {
-            if (property.spread) copySpreadProperties(result, property.execute(state), node, state)
+            if (property.spread) copyDataProperties(result, property.execute(state), node, state)
             else {
               consumeStep(state, node)
               const key = property.key!(state)

@@ -33,7 +33,6 @@ import {
 } from './calls.js'
 import { createCompileRuntime } from './compile.js'
 import {
-  copySpreadProperties,
   createChildScope,
   createNullPrototypeRecord,
   createObjectLiteralResult,
@@ -49,6 +48,7 @@ import {
   assertWritableMemberReference,
   assignIdentifier,
   compileDirectLocalIdentifier,
+  copyDataProperties,
   evaluateLogicalOperator,
   isAssignmentShortCircuited,
   readProperty,
@@ -141,7 +141,7 @@ export function evalNode(node: ExpressionNode, state: EvalState): unknown {
       const result = createObjectLiteralResult(getObjectLiteralMode(state.opts))
       for (const property of node.properties) {
         if (property.type === 'SpreadElement') {
-          copySpreadProperties(result, evalNode(property.argument, state), node, state)
+          copyDataProperties(result, evalNode(property.argument, state), node, state)
         } else {
           consumeStep(state, node)
           const key = property.computed

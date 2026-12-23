@@ -9,10 +9,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Breaking Changes
 
 - Moved `parseTemplate`, `compileTemplate`, `renderTemplate`, and their associated types to `@pure-expr/template`. The root entrypoint no longer exports these helpers and the `pure-expr/template` subpath has been removed. JavaScript template literals and tagged templates remain in `pure-expr`.
+- Property access policies now receive string or symbol keys, including keys copied by object spread and rest. Update string-only callbacks to handle symbols.
+- Transactions that create even one binding require a store with `delete` or atomic `applyChanges` so a failed write can be undone.
 
 ### Fixed
 
 - Fixed BigInt `**` and `**=` in the ESM and CommonJS builds. The emitted syntax now targets ES2016 to preserve native exponentiation.
+- Enforced the same write targets for direct, compiled, and factory evaluators. Single-binding transaction failures now restore the previous state.
+- Propagated budget and initialization errors through `typeof` and rejected assignments to uninitialized arrow parameters.
+- Made array destructuring consume iterators on demand, close them on early exit, and count consumed items against `maxSteps`. Object spread and rest now honor the property access policy and step budget.
 
 ### Deprecated
 

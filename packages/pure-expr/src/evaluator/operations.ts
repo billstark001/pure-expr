@@ -8,9 +8,14 @@ import type {
   UpdateExpression,
 } from '../node-types.js'
 import { isLogicalAssignmentOperator, type SupportedAssignmentOperator } from '../operators.js'
-import { assignScopeBinding, resolveScopeBinding } from './context.js'
+import {
+  assignScopeBinding,
+  getObjectLiteralMode,
+  isPlainObjectRecord,
+  resolveScopeBinding,
+} from './context.js'
 import { BLOCKED_GLOBALS, BLOCKED_PROPS } from './security.js'
-import { ensureEvalScope } from './state.js'
+import { consumeStep, ensureEvalScope } from './state.js'
 import {
   type DirectEvalState,
   type DirectLocalEvalState,
@@ -210,43 +215,94 @@ export function applyUpdateOperator(node: UpdateExpression, value: unknown): Upd
 }
 
 export function assertPropertyAllowed(
-  key: string,
+  key: string | symbol,
   node: AstNode,
   kind: 'property' | 'method' = 'property',
 ): void {
-  if (BLOCKED_PROPS.has(key)) {
-    throw new JSEvalError(`Access to ${kind} '${key}' is not permitted`, node)
+  if (typeof key === 'string' && BLOCKED_PROPS.has(key)) {
+    throw new JSEvalError(`Access to ${kind} '${String(key)}' is not permitted`, node)
   }
 }
 
 /** JavaScript-compatible property access, including inherited properties. */
 export const inheritedPropertyAccess: PropertyAccessPolicy = ({ target, key }) =>
-  (Object(target) as Record<string, unknown>)[key]
+  (Object(target) as Record<string | symbol, unknown>)[key]
 
 /** Property access policy that rejects inherited properties. */
 export const ownPropertyAccess: PropertyAccessPolicy = ({ target, key, kind, node }) => {
   const boxed = Object(target)
   if (!Object.prototype.hasOwnProperty.call(boxed, key)) {
     throw new JSEvalError(
-      `${kind === 'method' ? 'Method' : 'Property'} '${key}' is not an own property`,
+      `${kind === 'method' ? 'Method' : 'Property'} '${String(key)}' is not an own property`,
       node,
     )
   }
-  return (boxed as Record<string, unknown>)[key]
+  return (boxed as Record<string | symbol, unknown>)[key]
 }
 
 export function readProperty(
   target: unknown,
-  key: string,
+  key: string | symbol,
   node: AstNode,
   state: EvalState,
   kind: 'property' | 'method' = 'property',
 ): unknown {
   assertPropertyAllowed(key, node, kind)
+  return accessProperty(target, key, node, state, kind)
+}
+
+function accessProperty(
+  target: unknown,
+  key: string | symbol,
+  node: AstNode,
+  state: EvalState,
+  kind: 'property' | 'method',
+): unknown {
   const policy = state.opts.propertyAccess
   return policy
     ? policy({ target, key, kind, node })
-    : (Object(target) as Record<string, unknown>)[key]
+    : (Object(target) as Record<string | symbol, unknown>)[key]
+}
+
+// Object rest supplies its excluded keys. Only literal spread supports the
+// legacy Object.assign semantics and the plain-object input restriction.
+export function copyDataProperties(
+  target: Record<string | symbol, unknown>,
+  source: unknown,
+  node: AstNode,
+  state: EvalState,
+  excluded?: ReadonlySet<string | symbol>,
+): void {
+  if (source == null) return
+  const mode = getObjectLiteralMode(state.opts)
+  const legacy = !excluded && mode === 'none'
+  if (
+    !excluded &&
+    (mode === 'plain-object-only' || mode === 'safe') &&
+    !isPlainObjectRecord(source)
+  ) {
+    throw new JSEvalError(
+      'Object spread source must be a plain object or null-prototype object',
+      node,
+    )
+  }
+
+  const boxed = Object(source)
+  for (const key of Reflect.ownKeys(boxed)) {
+    if (!Object.prototype.propertyIsEnumerable.call(boxed, key)) continue
+    consumeStep(state, node)
+    if (excluded?.has(key)) continue
+    if (!legacy && typeof key === 'string' && BLOCKED_PROPS.has(key)) continue
+    const value = accessProperty(boxed, key, node, state, 'property')
+    if (legacy) target[key] = value
+    else
+      Object.defineProperty(target, key, {
+        value,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      })
+  }
 }
 
 export function assertWritableMemberReference(
@@ -273,15 +329,15 @@ export function assertMemberWriteAllowed(node: MemberExpression, state: EvalStat
 
 export function writeProperty(
   target: unknown,
-  key: string,
+  key: string | symbol,
   value: unknown,
   node: MemberExpression,
 ): unknown {
   if ((typeof target !== 'object' || target === null) && typeof target !== 'function') {
-    throw new JSEvalError(`Cannot assign to property '${key}' on a primitive value`, node)
+    throw new JSEvalError(`Cannot assign to property '${String(key)}' on a primitive value`, node)
   }
   if (!Reflect.set(target, key, value)) {
-    throw new JSEvalError(`Cannot assign to property '${key}'`, node)
+    throw new JSEvalError(`Cannot assign to property '${String(key)}'`, node)
   }
   return value
 }

@@ -1,6 +1,5 @@
-import type { AstNode, ExpressionNode, Identifier } from '../node-types.js'
+import type { AstNode, Identifier } from '../node-types.js'
 import { BLOCKED_PROPS } from './security.js'
-import { consumeStep } from './state.js'
 import {
   type BindingStore,
   type ContextFreeze,
@@ -10,7 +9,6 @@ import {
   DEFAULT_CONTEXT_POLICY,
   DEFAULT_CONTEXT_WRITE_MODE,
   DEFAULT_OBJECT_LITERAL_MODE,
-  type EvalState,
   EVALUATION_ENVIRONMENT_BRAND,
   EVALUATION_SCOPE_BRAND,
   type EvaluationEnvironment,
@@ -521,36 +519,4 @@ export function getObjectLiteralMode(opts: Readonly<JSEvalOptions>): ObjectLiter
 
 export function createObjectLiteralResult(mode: ObjectLiteralMode): Record<string, unknown> {
   return mode === 'safe' ? createNullPrototypeRecord() : {}
-}
-
-export function copySpreadProperties(
-  target: Record<string, unknown>,
-  source: unknown,
-  node: ExpressionNode,
-  state: EvalState,
-): void {
-  const mode = getObjectLiteralMode(state.opts)
-
-  if (source == null) return
-
-  if (mode === 'none') {
-    Object.assign(target, source)
-    return
-  }
-
-  if (mode === 'plain-object-only' || mode === 'safe') {
-    if (!isPlainObjectRecord(source)) {
-      throw new JSEvalError(
-        'Object spread source must be a plain object or null-prototype object',
-        node,
-      )
-    }
-  }
-
-  const boxed = Object(source) as Record<string, unknown>
-  for (const key of Object.keys(boxed)) {
-    consumeStep(state, node)
-    if (BLOCKED_PROPS.has(key)) continue
-    target[key] = boxed[key]
-  }
 }
