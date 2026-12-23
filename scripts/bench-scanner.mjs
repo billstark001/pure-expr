@@ -6,7 +6,7 @@ import {
   parseIterationClause,
   scanBindingPattern,
   scanExpression,
-} from '../dist/esm/index.js'
+} from '../packages/pure-expr/dist/esm/index.js'
 
 const SAMPLE_COUNT = 7
 

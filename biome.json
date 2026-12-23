@@ -1,8 +1,10 @@
 {
   "files": {
     "includes": [
-      "src/**/*",
-      "tests/**/*",
+      "packages/*/src/**/*",
+      "packages/*/tests/**/*",
+      "packages/*/package.json",
+      "packages/*/tsconfig*.json",
       "scripts/**/*",
       "package.json",
       "tsconfig*.json",

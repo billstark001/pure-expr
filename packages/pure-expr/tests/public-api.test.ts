@@ -4,13 +4,10 @@ import {
   allowAllCalls,
   compile,
   compileExpression,
-  compileTemplate,
   defaultCallPermissionPolicy,
   JSEvaluator,
   JSLexer,
   parseExpression,
-  parseTemplate,
-  renderTemplate,
   tokenizeExpression,
 } from '../src/index.js'
 
@@ -189,16 +186,12 @@ describe('public API', () => {
     expect(evaluator.evaluate(ast)).toBe(3)
   })
 
-  test('template helpers remain available from the root entrypoint', () => {
-    expect(parseTemplate('Hi {{ name }}').segments).toHaveLength(2)
-    expect(renderTemplate('Hi {{ name }}', { name: 'Ada' }).output).toBe('Hi Ada')
-  })
-
-  test('compileTemplate is exported from the root entrypoint', () => {
-    const compiled = compileTemplate('Hi {{ name }}')
-
-    expect(compiled.source).toBe('Hi {{ name }}')
-    expect(compiled.render({ name: 'Ada' }).output).toBe('Hi Ada')
+  test('keeps JavaScript template literals separate from the text template package', async () => {
+    const core = await import('../src/index.js')
+    expect(core.evaluate('`Hi ${name}`', { name: 'Ada' })).toBe('Hi Ada')
+    expect(core).not.toHaveProperty('parseTemplate')
+    expect(core).not.toHaveProperty('renderTemplate')
+    expect(core).not.toHaveProperty('compileTemplate')
   })
 })
 

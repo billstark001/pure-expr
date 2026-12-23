@@ -1,6 +1,6 @@
 import { performance } from 'node:perf_hooks'
 
-import { JSLexer } from '../dist/esm/index.js'
+import { JSLexer } from '../packages/pure-expr/dist/esm/index.js'
 
 const SAMPLE_COUNT = 7
 const WARMUP_ITERATIONS = 30

@@ -1,0 +1,77 @@
+{
+  "name": "pure-expr",
+  "version": "0.5.0",
+  "description": "A small ECMAScript expression parser and evaluator.",
+  "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/types/index.d.ts",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/billstark001/pure-expr.git",
+    "directory": "packages/pure-expr"
+  },
+  "homepage": "https://github.com/billstark001/pure-expr/tree/main/packages/pure-expr#readme",
+  "bugs": {
+    "url": "https://github.com/billstark001/pure-expr/issues"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js",
+      "default": "./dist/esm/index.js"
+    },
+    "./expr": {
+      "types": "./dist/types/expr/index.d.ts",
+      "import": "./dist/esm/expr/index.js",
+      "require": "./dist/cjs/expr/index.js",
+      "default": "./dist/esm/expr/index.js"
+    },
+    "./expr/call-permission": {
+      "types": "./dist/types/expr/call-permission.d.ts",
+      "import": "./dist/esm/expr/call-permission.js",
+      "require": "./dist/cjs/expr/call-permission.js",
+      "default": "./dist/esm/expr/call-permission.js"
+    },
+    "./expr/embedded": {
+      "types": "./dist/types/expr/embedded.d.ts",
+      "import": "./dist/esm/expr/embedded.js",
+      "require": "./dist/cjs/expr/embedded.js",
+      "default": "./dist/esm/expr/embedded.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "keywords": [
+    "expression",
+    "parser",
+    "evaluator",
+    "esm",
+    "cjs"
+  ],
+  "license": "MIT",
+  "scripts": {
+    "build": "pnpm run build:js && pnpm run build:types",
+    "build:js": "node ../../scripts/build.mjs",
+    "build:types": "tsc -p tsconfig.build.json",
+    "test": "vitest run --root ../.. --config vitest.config.ts packages/pure-expr/tests",
+    "prepublishOnly": "pnpm -w run ci"
+  },
+  "dependencies": {
+    "@types/estree": "^1.0.9"
+  }
+}

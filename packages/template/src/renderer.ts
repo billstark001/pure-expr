@@ -1,15 +1,18 @@
-import { parserOptionsForEvaluation } from '../expr/evaluator/options.js'
 import {
   type EvalOptions,
   type EvaluationInput,
   JSEvalError,
   JSEvaluator,
+  JSExpressionParser,
   JSLexError,
   JSParseError,
   parseExpression,
-} from '../expr/index.js'
-import { validateSourceLength, validateSyntaxBudget } from '../expr/parser/budget.js'
-import { JSExpressionParser } from '../expr/parser/parser.js'
+} from 'pure-expr'
+import {
+  parserOptionsForEvaluation,
+  validateSourceLength,
+  validateSyntaxBudget,
+} from 'pure-expr/expr/embedded'
 import {
   type ScannedTemplateExpressionSegment,
   type ScannedTemplateSegment,

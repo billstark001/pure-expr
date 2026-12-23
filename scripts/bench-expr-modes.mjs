@@ -6,7 +6,7 @@ import {
   evaluate,
   ownPropertyAccess,
   parseExpression,
-} from '../dist/esm/index.js'
+} from '../packages/pure-expr/dist/esm/index.js'
 
 // #region Benchmark cases
 

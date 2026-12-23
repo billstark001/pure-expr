@@ -1,0 +1,31 @@
+import { compileTemplate, parseTemplate, renderTemplate } from '@pure-expr/template'
+import * as core from 'pure-expr'
+import { evaluate } from 'pure-expr/expr'
+import { defaultCallPermissionPolicy } from 'pure-expr/expr/call-permission'
+
+for (const name of ['parseTemplate', 'compileTemplate', 'renderTemplate']) {
+  if (name in core) throw new Error(`Unexpected pure-expr export: ${name}`)
+}
+
+const env = core.createEvaluationEnvironment({ data: { count: 2 } })
+const options = { evalOptions: { isCallableAllowed: defaultCallPermissionPolicy } }
+const source = 'Total {{ count + 1 }}'
+// The host policy throws a core JSEvalError. A second bundled copy of the
+// evaluator would fail the template renderer's instanceof check.
+const denied = renderTemplate(
+  '{{ user.missing }}',
+  { user: {} },
+  {
+    evalOptions: { propertyAccess: core.ownPropertyAccess },
+  },
+)
+if (
+  denied.errors[0]?.kind !== 'eval' ||
+  evaluate('count + 1', env) !== 3 ||
+  parseTemplate(source).segments.length !== 2 ||
+  compileTemplate(source, options).render(env).output !== 'Total 3' ||
+  renderTemplate(source, env, { evalOptions: { maxAstNodes: 1 } }).errors[0]?.kind !== 'parse' ||
+  renderTemplate('{{ missing }}', env).errors[0]?.kind !== 'eval'
+) {
+  throw new Error('Packed expression and template APIs failed to interoperate')
+}

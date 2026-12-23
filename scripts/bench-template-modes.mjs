@@ -2,11 +2,10 @@ import { performance } from 'node:perf_hooks'
 
 import {
   allowAllCalls,
-  compileTemplate,
   createBindingStore,
   createEvaluationEnvironment,
-  renderTemplate,
-} from '../dist/esm/index.js'
+} from '../packages/pure-expr/dist/esm/index.js'
+import { compileTemplate, renderTemplate } from '../packages/template/dist/esm/index.js'
 
 // #region Benchmark cases
 

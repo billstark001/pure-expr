@@ -1,6 +1,10 @@
 import { performance } from 'node:perf_hooks'
 
-import { compile, createBindingStore, createEvaluationEnvironment } from '../dist/esm/index.js'
+import {
+  compile,
+  createBindingStore,
+  createEvaluationEnvironment,
+} from '../packages/pure-expr/dist/esm/index.js'
 
 const SAMPLE_COUNT = 5
 const WARMUP_RATIO = 0.05

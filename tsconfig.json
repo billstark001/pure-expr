@@ -1,13 +1,11 @@
 {
+  "extends": "./tsconfig.build.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "lib": ["ES2022"],
-    "strict": true,
-    "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "pure-expr": ["./packages/pure-expr/src/index.ts"],
+      "pure-expr/expr/embedded": ["./packages/pure-expr/src/expr/embedded.ts"]
+    }
   },
-  "include": ["src", "tests", "vitest.config.ts"],
-  "exclude": ["dist", "coverage", "node_modules"]
+  "include": ["packages/*/src", "packages/*/tests", "vitest.config.ts"]
 }

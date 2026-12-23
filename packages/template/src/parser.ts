@@ -1,9 +1,5 @@
-import type { JSToken } from '../expr/lexer/types.js'
-import {
-  type CollectedScanTokens,
-  collectScanTokens,
-  type JSScanBoundaryContext,
-} from '../expr/parser/scanner.js'
+import type { JSScanBoundaryContext, JSToken } from 'pure-expr'
+import { type CollectedScanTokens, collectScanTokens } from 'pure-expr/expr/embedded'
 
 // #region Template parser types
 

@@ -1,10 +1,6 @@
+import { allowAllCalls, createBindingStore, createEvaluationEnvironment } from 'pure-expr'
 import { describe, expect, test } from 'vitest'
-import {
-  allowAllCalls,
-  createBindingStore,
-  createEvaluationEnvironment,
-} from '../src/expr/index.js'
-import { compileTemplate, parseTemplate, renderTemplate } from '../src/template/index.js'
+import { compileTemplate, parseTemplate, renderTemplate } from '../src/index.js'
 
 // #region Template parser coverage
 
@@ -241,6 +237,8 @@ describe('template renderer', () => {
   test('compileTemplate supports repeated rendering', () => {
     const compiled = compileTemplate('Hi {{ name }}')
 
+    expect(compiled.source).toBe('Hi {{ name }}')
+    expect(compiled.segments).toEqual(parseTemplate(compiled.source).segments)
     expect(compiled.render({ name: 'Ada' }).output).toBe('Hi Ada')
     expect(compiled.render({ name: 'Linus' }).output).toBe('Hi Linus')
   })
@@ -285,6 +283,18 @@ describe('template renderer', () => {
     expect(rendered.output).toBe('A  B')
     expect(rendered.errors).toHaveLength(1)
     expect(rendered.errors[0]?.kind).toBe('parse')
+  })
+
+  test('enforces expression budgets when reusing scanned tokens', () => {
+    const compiled = compileTemplate('Hi {{ name + suffix }} {{ name }}', {
+      evalOptions: { maxAstNodes: 1 },
+    })
+    const rendered = compiled.render({ name: 'Ada', suffix: '!' })
+
+    expect(rendered.output).toBe('Hi  Ada')
+    expect(rendered.errors).toMatchObject([
+      { kind: 'parse', expression: 'name + suffix', start: 3, end: 22 },
+    ])
   })
 
   test('applies template parse budgets during rendering', () => {

@@ -1,75 +1,12 @@
 {
-  "name": "pure-expr",
-  "version": "0.4.0",
-  "description": "A small ECMAScript expression parser/evaluator and template renderer.",
+  "name": "pure-expr-workspace",
+  "private": true,
   "type": "module",
-  "main": "./dist/cjs/index.cjs",
-  "module": "./dist/esm/index.js",
-  "types": "./dist/types/index.d.ts",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/billstark001/pure-expr.git"
-  },
-  "homepage": "https://github.com/billstark001/pure-expr#readme",
-  "bugs": {
-    "url": "https://github.com/billstark001/pure-expr/issues"
-  },
-  "exports": {
-    ".": {
-      "types": "./dist/types/index.d.ts",
-      "import": "./dist/esm/index.js",
-      "require": "./dist/cjs/index.cjs",
-      "default": "./dist/esm/index.js"
-    },
-    "./expr": {
-      "types": "./dist/types/expr/index.d.ts",
-      "import": "./dist/esm/expr/index.js",
-      "require": "./dist/cjs/expr/index.cjs",
-      "default": "./dist/esm/expr/index.js"
-    },
-    "./expr/call-permission": {
-      "types": "./dist/types/expr/call-permission.d.ts",
-      "import": "./dist/esm/expr/call-permission.js",
-      "require": "./dist/cjs/expr/call-permission.cjs",
-      "default": "./dist/esm/expr/call-permission.js"
-    },
-    "./template": {
-      "types": "./dist/types/template/index.d.ts",
-      "import": "./dist/esm/template/index.js",
-      "require": "./dist/cjs/template/index.cjs",
-      "default": "./dist/esm/template/index.js"
-    },
-    "./package.json": "./package.json"
-  },
-  "files": [
-    "dist",
-    "docs",
-    "CHANGELOG.md",
-    "README.md",
-    "LICENSE"
-  ],
-  "sideEffects": false,
-  "engines": {
-    "node": ">=18",
-    "pnpm": ">=12"
-  },
-  "publishConfig": {
-    "access": "public",
-    "registry": "https://registry.npmjs.org/"
-  },
-  "keywords": [
-    "expression",
-    "parser",
-    "evaluator",
-    "template",
-    "esm",
-    "cjs"
-  ],
-  "license": "MIT",
+  "packageManager": "pnpm@12.30.1",
   "scripts": {
-    "build": "pnpm run build:js && pnpm run build:types",
-    "build:js": "node ./scripts/build.mjs",
-    "build:types": "tsc -p tsconfig.build.json",
+    "build": "pnpm -r run build",
+    "build:js": "pnpm -r run build:js",
+    "build:types": "pnpm -r run build:types",
     "bench:expr": "pnpm run build:js && node ./scripts/bench-expr-modes.mjs",
     "bench:context": "pnpm run build:js && node ./scripts/bench-context-modes.mjs",
     "bench:template": "pnpm run build:js && node ./scripts/bench-template-modes.mjs",
@@ -82,9 +19,8 @@
     "test": "vitest run --config vitest.config.ts",
     "test:watch": "vitest --config vitest.config.ts",
     "coverage": "vitest run --config vitest.config.ts --coverage",
-    "pack:check": "pnpm pack --dry-run",
-    "ci": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run pack:check",
-    "prepublishOnly": "pnpm run ci"
+    "pack:check": "node ./scripts/check-packages.mjs",
+    "ci": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run pack:check"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.14",
@@ -93,8 +29,5 @@
     "typescript": "^7.0.2",
     "vite": "^8.3.0",
     "vitest": "^5.0.1"
-  },
-  "dependencies": {
-    "@types/estree": "^1.0.9"
   }
 }
