@@ -339,6 +339,19 @@ export function createCompileRuntime(options: CompileRuntimeOptions): CompileRun
             return invoke(readProperty(target, key(state), tag, state, 'method'), target, state)
           })
         }
+        if (
+          node.tag.type === 'ChainExpression' &&
+          node.tag.expression.type === 'MemberExpression'
+        ) {
+          const tag = node.tag.expression
+          const object = compileChainReceiver(tag)
+          const key = compileMemberKey(tag)
+          return withCompiledStep(node, (state) => {
+            const target = object(state)
+            if (target === CHAIN_SHORT_CIRCUIT) return invoke(undefined, undefined, state)
+            return invoke(readProperty(target, key(state), tag, state, 'method'), target, state)
+          })
+        }
         const tag = compileNode(node.tag)
         return withCompiledStep(node, (state) => invoke(tag(state), undefined, state))
       }
@@ -370,69 +383,71 @@ export function createCompileRuntime(options: CompileRuntimeOptions): CompileRun
     }
   }
 
-  function compileCall(node: CallExpression): CompiledNodeEvaluator {
+  function compileCall(node: CallExpression, inChain = false): CompiledNodeEvaluator {
     const args = compileArgumentEvaluators(node.arguments)
+    const skipped = inChain ? CHAIN_SHORT_CIRCUIT : undefined
+    const child = inChain ? compileChainChild : compileNode
     if (node.callee.type === 'MemberExpression') {
       const member = node.callee
-      const object = compileNode(member.object)
+      const object = child(member.object)
       const key = compileMemberKey(member)
       return withCompiledStep(node, (state) => {
         const target = object(state)
-        if (member.optional && target == null) return undefined
+        if (target === CHAIN_SHORT_CIRCUIT || (member.optional && target == null)) return skipped
         if (target == null) throw new JSEvalError('Cannot call method on null/undefined', node)
         const fn = readProperty(target, key(state), node, state, 'method')
-        if (node.optional && fn == null) return undefined
+        if (node.optional && fn == null) return skipped
         return invokeCompiledCall(fn, target, args, node, state)
       })
     }
-    const callee = compileNode(node.callee)
+    if (
+      node.callee.type === 'ChainExpression' &&
+      node.callee.expression.type === 'MemberExpression'
+    ) {
+      const member = node.callee.expression
+      const object = compileChainReceiver(member)
+      const key = compileMemberKey(member)
+      return withCompiledStep(node, (state) => {
+        // The inner chain ends here. Only the outer call can short-circuit the new chain.
+        const receiver = object(state)
+        const target = receiver === CHAIN_SHORT_CIRCUIT ? undefined : receiver
+        const fn =
+          target == null ? undefined : readProperty(target, key(state), node, state, 'method')
+        if (node.optional && fn == null) return skipped
+        return invokeCompiledCall(fn, target, args, node, state)
+      })
+    }
+    const callee = child(node.callee)
     return withCompiledStep(node, (state) => {
       const fn = callee(state)
-      if (node.optional && fn == null) return undefined
+      if (fn === CHAIN_SHORT_CIRCUIT || (node.optional && fn == null)) return skipped
       return invokeCompiledCall(fn, undefined, args, node, state)
     })
   }
 
+  function compileChainReceiver(node: MemberExpression): CompiledNodeEvaluator {
+    const object = compileChainChild(node.object)
+    return withCompiledStep(node, (state) => {
+      const target = object(state)
+      if (target === CHAIN_SHORT_CIRCUIT || (node.optional && target == null))
+        return CHAIN_SHORT_CIRCUIT
+      if (target == null)
+        throw new JSEvalError(
+          `Cannot read properties of ${target === null ? 'null' : 'undefined'}`,
+          node,
+        )
+      return target
+    })
+  }
+
   function compileChainElement(node: MemberExpression | CallExpression): CompiledNodeEvaluator {
-    if (node.type === 'MemberExpression') {
-      const object = compileChainChild(node.object)
-      const key = compileMemberKey(node)
-      return (state) => {
-        consumeStep(state, node)
-        const target = object(state)
-        if (target === CHAIN_SHORT_CIRCUIT) return target
-        if (node.optional && target == null) return CHAIN_SHORT_CIRCUIT
-        if (target == null)
-          throw new JSEvalError(
-            `Cannot read properties of ${target === null ? 'null' : 'undefined'}`,
-            node,
-          )
-        return readProperty(target, key(state), node, state)
-      }
-    }
-    const args = compileArgumentEvaluators(node.arguments)
-    if (node.callee.type === 'MemberExpression') {
-      const member = node.callee
-      const object = compileChainChild(member.object)
-      const key = compileMemberKey(member)
-      return (state) => {
-        consumeStep(state, node)
-        const target = object(state)
-        if (target === CHAIN_SHORT_CIRCUIT) return target
-        if (member.optional && target == null) return CHAIN_SHORT_CIRCUIT
-        if (target == null) throw new JSEvalError('Cannot call method on null/undefined', node)
-        const fn = readProperty(target, key(state), node, state, 'method')
-        if (node.optional && fn == null) return CHAIN_SHORT_CIRCUIT
-        return invokeCompiledCall(fn, target, args, node, state)
-      }
-    }
-    const callee = compileChainChild(node.callee)
+    if (node.type === 'CallExpression') return compileCall(node, true)
+    const object = compileChainReceiver(node)
+    const key = compileMemberKey(node)
     return (state) => {
-      consumeStep(state, node)
-      const fn = callee(state)
-      if (fn === CHAIN_SHORT_CIRCUIT) return fn
-      if (node.optional && fn == null) return CHAIN_SHORT_CIRCUIT
-      return invokeCompiledCall(fn, undefined, args, node, state)
+      const target = object(state)
+      if (target === CHAIN_SHORT_CIRCUIT) return target
+      return readProperty(target, key(state), node, state)
     }
   }
 

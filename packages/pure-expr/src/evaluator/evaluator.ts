@@ -365,82 +365,33 @@ function evalMember(node: MemberExpression, state: EvalState): unknown {
   return readProperty(target, memberKey(node, state), node, state)
 }
 
-function evalCall(node: CallExpression, state: EvalState): unknown {
+function evalCall(node: CallExpression, state: EvalState, inChain = false): unknown {
+  const { callee } = node
+  const skipped = inChain ? CHAIN_SHORT_CIRCUIT : undefined
   let thisValue: unknown
   let fn: unknown
 
-  if (node.callee.type === 'MemberExpression') {
-    const member = node.callee
-    const target = evalNode(member.object, state)
-    if (member.optional && target == null) return undefined
+  if (callee.type === 'MemberExpression') {
+    const target = inChain ? evalChainChild(callee.object, state) : evalNode(callee.object, state)
+    if (target === CHAIN_SHORT_CIRCUIT || (callee.optional && target == null)) return skipped
     if (target == null) throw new JSEvalError('Cannot call method on null/undefined', node)
     thisValue = target
-    fn = readProperty(target, memberKey(member, state), node, state, 'method')
+    fn = readProperty(target, memberKey(callee, state), node, state, 'method')
+  } else if (callee.type === 'ChainExpression' && callee.expression.type === 'MemberExpression') {
+    // Parentheses end short-circuit propagation but preserve a successful member reference.
+    const member = callee.expression
+    const target = evalChainReceiver(member, state)
+    if (target !== CHAIN_SHORT_CIRCUIT) {
+      thisValue = target
+      fn = readProperty(target, memberKey(member, state), node, state, 'method')
+    }
   } else {
-    fn = evalNode(node.callee, state)
+    fn = inChain ? evalChainChild(callee, state) : evalNode(callee, state)
+    if (fn === CHAIN_SHORT_CIRCUIT) return skipped
   }
 
-  if (node.optional && fn == null) return undefined
-  if (typeof fn !== 'function') {
-    throw new JSEvalError(
-      `'${node.callee.type === 'Identifier' ? node.callee.name : 'value'}' is not a function`,
-      node,
-    )
-  }
-
-  const callable = fn as JSCallable
-  ensureCallAllowed('call', callable, thisValue, node, state)
-  const args = node.arguments
-  switch (args.length) {
-    case 0:
-      return safeCall0(callable, thisValue, node, state)
-    case 1:
-      if (args[0].type !== 'SpreadElement') {
-        return safeCall1(callable, thisValue, evalNode(args[0], state), node, state)
-      }
-      break
-    case 2:
-      if (args[0].type !== 'SpreadElement' && args[1].type !== 'SpreadElement') {
-        return safeCall2(
-          callable,
-          thisValue,
-          evalNode(args[0], state),
-          evalNode(args[1], state),
-          node,
-          state,
-        )
-      }
-      break
-    case 3:
-      if (args.every((argument) => argument.type !== 'SpreadElement')) {
-        return safeCall3(
-          callable,
-          thisValue,
-          evalNode(args[0], state),
-          evalNode(args[1], state),
-          evalNode(args[2], state),
-          node,
-          state,
-        )
-      }
-      break
-    case 4:
-      if (args.every((argument) => argument.type !== 'SpreadElement')) {
-        return safeCall4(
-          callable,
-          thisValue,
-          evalNode(args[0], state),
-          evalNode(args[1], state),
-          evalNode(args[2], state),
-          evalNode(args[3], state),
-          node,
-          state,
-        )
-      }
-      break
-  }
-
-  return safeCall(callable, thisValue, evalArgs(args, state), node, state)
+  if (node.optional && fn == null) return skipped
+  return invokeCallable(fn, thisValue, node.arguments, node, state)
 }
 
 function evalChain(node: ChainExpression, state: EvalState): unknown {
@@ -454,39 +405,28 @@ function evalChainChild(node: ExpressionNode, state: EvalState): unknown {
     : evalNode(node, state)
 }
 
-function evalChainElement(node: MemberExpression | CallExpression, state: EvalState): unknown {
+function evalChainReceiver(node: MemberExpression, state: EvalState): unknown {
   consumeStep(state, node)
-
-  if (node.type === 'MemberExpression') {
-    const target = evalChainChild(node.object, state)
-    if (target === CHAIN_SHORT_CIRCUIT) return target
-    if (node.optional && target == null) return CHAIN_SHORT_CIRCUIT
-    if (target == null) {
-      throw new JSEvalError(
-        `Cannot read properties of ${target === null ? 'null' : 'undefined'}`,
-        node,
-      )
-    }
-    return readProperty(target, memberKey(node, state), node, state)
+  const target = evalChainChild(node.object, state)
+  if (target === CHAIN_SHORT_CIRCUIT || (node.optional && target == null))
+    return CHAIN_SHORT_CIRCUIT
+  if (target == null) {
+    throw new JSEvalError(
+      `Cannot read properties of ${target === null ? 'null' : 'undefined'}`,
+      node,
+    )
   }
+  return target
+}
 
-  let thisValue: unknown
-  let fn: unknown
-  if (node.callee.type === 'MemberExpression') {
-    const member = node.callee
-    const target = evalChainChild(member.object, state)
-    if (target === CHAIN_SHORT_CIRCUIT) return target
-    if (member.optional && target == null) return CHAIN_SHORT_CIRCUIT
-    if (target == null) throw new JSEvalError('Cannot call method on null/undefined', node)
-    thisValue = target
-    fn = readProperty(target, memberKey(member, state), node, state, 'method')
-  } else {
-    fn = evalChainChild(node.callee, state)
-    if (fn === CHAIN_SHORT_CIRCUIT) return fn
+function evalChainElement(node: MemberExpression | CallExpression, state: EvalState): unknown {
+  if (node.type === 'CallExpression') {
+    consumeStep(state, node)
+    return evalCall(node, state, true)
   }
-
-  if (node.optional && fn == null) return CHAIN_SHORT_CIRCUIT
-  return invokeCallable(fn, thisValue, node.arguments, node, state)
+  const target = evalChainReceiver(node, state)
+  if (target === CHAIN_SHORT_CIRCUIT) return target
+  return readProperty(target, memberKey(node, state), node, state)
 }
 
 function invokeCallable(
@@ -588,6 +528,16 @@ function evalTaggedTemplate(node: TaggedTemplateExpression, state: EvalState): u
     }
     thisValue = target
     tag = readProperty(target, memberKey(node.tag, state), node.tag, state, 'method')
+  } else if (
+    node.tag.type === 'ChainExpression' &&
+    node.tag.expression.type === 'MemberExpression'
+  ) {
+    const member = node.tag.expression
+    const target = evalChainReceiver(member, state)
+    if (target !== CHAIN_SHORT_CIRCUIT) {
+      thisValue = target
+      tag = readProperty(target, memberKey(member, state), member, state, 'method')
+    }
   } else {
     tag = evalNode(node.tag, state)
   }
