@@ -1,4 +1,4 @@
-import type { AstNode, ExpressionNode } from '../node-types.js'
+import type { AstNode, ExpressionNode, Identifier } from '../node-types.js'
 
 /** Error raised while evaluating an expression AST. */
 export class JSEvalError extends Error {
@@ -8,6 +8,13 @@ export class JSEvalError extends Error {
   ) {
     super(message)
     this.name = 'JSEvalError'
+  }
+}
+
+// Only an unresolved reference is exempt from errors under typeof.
+export class UnresolvedIdentifierError extends JSEvalError {
+  constructor(node: Identifier) {
+    super(`'${node.name}' is not defined`, node)
   }
 }
 

@@ -1,4 +1,4 @@
-import type { AstNode, ExpressionNode } from '../node-types.js'
+import type { AstNode, ExpressionNode, Identifier } from '../node-types.js'
 import { BLOCKED_PROPS } from './security.js'
 import { consumeStep } from './state.js'
 import {
@@ -23,6 +23,8 @@ import {
   type ObjectLiteralMode,
   type RuntimeEnvironment,
   type TransactionBindingStore,
+  UNINITIALIZED_ARROW_PARAM,
+  UnresolvedIdentifierError,
 } from './types.js'
 
 const EVALUATION_ENVIRONMENT_PROTOTYPE = Object.freeze(Object.create(null) as object)
@@ -454,7 +456,8 @@ export function defineLocalBinding(scope: EvaluationScope, name: string, value: 
   scope.hasLocalBindings = true
 }
 
-export function resolveScopeBinding(scope: EvaluationScope, name: string, node: AstNode): unknown {
+export function resolveScopeBinding(scope: EvaluationScope, node: Identifier): unknown {
+  const { name } = node
   for (let current: EvaluationScope | undefined = scope; current; current = current.parent) {
     if (Object.prototype.hasOwnProperty.call(current.locals, name)) return current.locals[name]
   }
@@ -464,7 +467,7 @@ export function resolveScopeBinding(scope: EvaluationScope, name: string, node: 
   const directContext = scope.environment.directContext
   if (directContext) {
     if (Object.prototype.hasOwnProperty.call(directContext, name)) return directContext[name]
-    throw new JSEvalError(`'${name}' is not defined`, node)
+    throw new UnresolvedIdentifierError(node)
   }
   for (let index = data.length - 1; index >= 0; index -= 1) {
     if (Object.prototype.hasOwnProperty.call(data[index], name)) return data[index][name]
@@ -474,7 +477,7 @@ export function resolveScopeBinding(scope: EvaluationScope, name: string, node: 
       return capabilities[index][name]
     }
   }
-  throw new JSEvalError(`'${name}' is not defined`, node)
+  throw new UnresolvedIdentifierError(node)
 }
 
 export function assignScopeBinding(
@@ -485,6 +488,9 @@ export function assignScopeBinding(
 ): unknown {
   for (let current: EvaluationScope | undefined = scope; current; current = current.parent) {
     if (Object.prototype.hasOwnProperty.call(current.locals, name)) {
+      if (current.locals[name] === UNINITIALIZED_ARROW_PARAM) {
+        throw new JSEvalError(`Cannot access '${name}' before initialization`, node)
+      }
       current.locals[name] = value
       return value
     }

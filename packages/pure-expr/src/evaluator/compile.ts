@@ -49,6 +49,7 @@ import {
   type EvalState,
   type JSCallable,
   JSEvalError,
+  UnresolvedIdentifierError,
 } from './types.js'
 
 export interface CompileRuntimeOptions {
@@ -188,7 +189,7 @@ export function createCompileRuntime(options: CompileRuntimeOptions): CompileRun
             try {
               return typeof argument(state)
             } catch (error) {
-              if (error instanceof JSEvalError && node.argument.type === 'Identifier')
+              if (error instanceof UnresolvedIdentifierError && error.node === node.argument)
                 return 'undefined'
               throw error
             }

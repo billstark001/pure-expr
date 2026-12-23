@@ -18,6 +18,7 @@ import {
   JSEvalError,
   type PropertyAccessPolicy,
   UNINITIALIZED_ARROW_PARAM,
+  UnresolvedIdentifierError,
 } from './types.js'
 
 export function resolveIdentifier(node: Identifier, state: EvalState): unknown {
@@ -33,7 +34,7 @@ export function resolveIdentifier(node: Identifier, state: EvalState): unknown {
     } else {
       const context = state.rootContext
       if (!Object.prototype.hasOwnProperty.call(context, node.name)) {
-        throw new JSEvalError(`'${node.name}' is not defined`, node)
+        throw new UnresolvedIdentifierError(node)
       }
       value = context[node.name]
     }
@@ -44,11 +45,11 @@ export function resolveIdentifier(node: Identifier, state: EvalState): unknown {
     } else if (!scope.parent && scope.environment.directContext) {
       const context = scope.environment.directContext
       if (!Object.prototype.hasOwnProperty.call(context, node.name)) {
-        throw new JSEvalError(`'${node.name}' is not defined`, node)
+        throw new UnresolvedIdentifierError(node)
       }
       value = context[node.name]
     } else {
-      value = resolveScopeBinding(scope, node.name, node)
+      value = resolveScopeBinding(scope, node)
     }
   }
   if (value === UNINITIALIZED_ARROW_PARAM) {
@@ -64,7 +65,7 @@ export function resolveDirectIdentifier(node: Identifier, state: EvalState): unk
   }
   const context = (state as DirectEvalState).context
   if (!Object.prototype.hasOwnProperty.call(context, node.name)) {
-    throw new JSEvalError(`'${node.name}' is not defined`, node)
+    throw new UnresolvedIdentifierError(node)
   }
   const value = context[node.name]
   if (value === UNINITIALIZED_ARROW_PARAM) {
@@ -85,7 +86,7 @@ export function resolveDirectLocalIdentifier(node: Identifier, state: EvalState)
   } else {
     const context = directState.rootContext
     if (!Object.prototype.hasOwnProperty.call(context, node.name)) {
-      throw new JSEvalError(`'${node.name}' is not defined`, node)
+      throw new UnresolvedIdentifierError(node)
     }
     value = context[node.name]
   }
@@ -118,7 +119,7 @@ export function compileDirectLocalIdentifier(
   return (state) => {
     const context = (state as DirectLocalEvalState).rootContext
     if (!Object.prototype.hasOwnProperty.call(context, name)) {
-      throw new JSEvalError(`'${name}' is not defined`, node)
+      throw new UnresolvedIdentifierError(node)
     }
     return context[name]
   }

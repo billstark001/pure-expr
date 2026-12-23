@@ -70,6 +70,7 @@ import {
   type JSCallable,
   JSEvalError,
   UNINITIALIZED_ARROW_PARAM,
+  UnresolvedIdentifierError,
 } from './types.js'
 
 const CHAIN_SHORT_CIRCUIT = Symbol('pure-expr.chain-short-circuit')
@@ -287,7 +288,8 @@ function evalUnary(node: UnaryExpression, state: EvalState): unknown {
     try {
       return typeof evalNode(node.argument, state)
     } catch (error) {
-      if (error instanceof JSEvalError && node.argument.type === 'Identifier') return 'undefined'
+      if (error instanceof UnresolvedIdentifierError && error.node === node.argument)
+        return 'undefined'
       throw error
     }
   }
