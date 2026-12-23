@@ -50,7 +50,7 @@ import type {
   UnaryExpression,
   UpdateExpression,
 } from './node-types.js'
-import { parseStringValue } from './shared.js'
+import { isIdentifierName, parseStringValue } from './shared.js'
 import { buildTemplateAstNode } from './template.js'
 import {
   assertValidLogicalMixing,
@@ -341,7 +341,7 @@ export class JSExpressionParser {
         // ── Postfix: member access, call, optional chaining ──────────
         if (t.kind === 'op' && t.value === '.' && PREC.POSTFIX >= minPrec) {
           this.advance()
-          const prop = this.expect('identifier', 'Expected property name after .')
+          const prop = this.expectPropertyName('.')
           left = this.appendMember(
             left,
             { type: 'Identifier', name: prop.value, start: prop.start, end: prop.end },
@@ -365,7 +365,7 @@ export class JSExpressionParser {
             this.expectOp(']')
             left = this.appendMember(left, prop, true, true, this.lastEnd())
           } else {
-            const prop = this.expect('identifier', 'Expected identifier after ?.')
+            const prop = this.expectPropertyName('?.')
             left = this.appendMember(
               left,
               { type: 'Identifier', name: prop.value, start: prop.start, end: prop.end },
@@ -617,7 +617,7 @@ export class JSExpressionParser {
       this.advance()
       return {
         type: 'Literal',
-        value: parseStringValue(t.value),
+        value: parseStringValue(t, this.src),
         raw: t.value,
         start: t.start,
         end: t.end,
@@ -814,7 +814,6 @@ export class JSExpressionParser {
       lastEnd: () => this.lastEnd(),
       expectOp: (raw, message) => this.expectOp(raw, message),
       parseAssignmentExpr: () => this.parseNestedAssignment(),
-      parseSequenceExpr: () => this.budget.nested(() => this.parseSequenceExpr()),
     }
   }
 
@@ -829,7 +828,6 @@ export class JSExpressionParser {
       expect: (kind, msg) => this.expect(kind, msg),
       expectOp: (raw, msg) => this.expectOp(raw, msg),
       parseAssignmentExpr: () => this.parseNestedAssignment(),
-      parseSequenceExpr: () => this.budget.nested(() => this.parseSequenceExpr()),
       hasLineTerminatorBetween: (start, end) => this.hasLineTerminatorBetween(start, end),
     }
   }
@@ -902,6 +900,14 @@ export class JSExpressionParser {
   private rollbackTo(position: number): void {
     this.pos = position
     this.rolledBack = true
+  }
+
+  private expectPropertyName(operator: '.' | '?.'): JSToken {
+    const token = this.advance()
+    const message = `Expected property name after ${operator}`
+    if (!token) throw new JSIncompleteParseError(message, undefined, this.src)
+    if (!isIdentifierName(token)) throw new JSParseError(message, token, this.src)
+    return token
   }
 
   private expect(kind: JSTokenKind, msg?: string): JSToken {

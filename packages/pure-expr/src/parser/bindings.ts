@@ -25,7 +25,6 @@ export interface ParserBindingDelegate {
   expect(kind: JSTokenKind, msg?: string): JSToken
   expectOp(raw: string, msg?: string): JSToken
   parseAssignmentExpr(): ExpressionNode
-  parseSequenceExpr(): ExpressionNode
   hasLineTerminatorBetween(start: number | undefined, end: number | undefined): boolean
 }
 
@@ -239,7 +238,7 @@ function parseBindingObjectPattern(delegate: ParserBindingDelegate): ObjectPatte
 
     if (delegate.peek()!.kind === 'op' && delegate.peek()!.value === '[') {
       const openBracket = delegate.advance()!
-      const key = delegate.parseSequenceExpr()
+      const key = delegate.parseAssignmentExpr()
       delegate.expectOp(']')
       delegate.expectOp(':', 'Expected `:` after computed binding key')
       properties.push({
@@ -255,7 +254,7 @@ function parseBindingObjectPattern(delegate: ParserBindingDelegate): ObjectPatte
       })
     } else {
       const keyTok = delegate.advance()!
-      const key = propertyKeyFromToken(keyTok)
+      const key = propertyKeyFromToken(keyTok, delegate.src)
 
       if (delegate.peek()?.kind === 'op' && delegate.peek()!.value === ':') {
         delegate.advance()

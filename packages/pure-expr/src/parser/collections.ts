@@ -18,7 +18,6 @@ export interface CollectionParserDelegate {
   lastEnd(): number
   expectOp(raw: string, message?: string): JSToken
   parseAssignmentExpr(): ExpressionNode
-  parseSequenceExpr(): ExpressionNode
 }
 
 export function parseArrayLiteral(
@@ -84,13 +83,9 @@ export function parseObjectLiteral(
         start: spread.start,
         end: parser.lastEnd(),
       })
-      if (parser.peek()?.value === ',') parser.advance()
-      continue
-    }
-
-    if (parser.peek()!.value === '[') {
+    } else if (parser.peek()!.value === '[') {
       const bracket = parser.advance()!
-      const key = parser.parseSequenceExpr()
+      const key = parser.parseAssignmentExpr()
       parser.expectOp(']')
       parser.expectOp(':', 'Expected : after computed object key')
       const value = parser.parseAssignmentExpr()
@@ -110,7 +105,7 @@ export function parseObjectLiteral(
       if (!keyToken) {
         throw new JSIncompleteParseError('Expected property key', undefined, parser.src)
       }
-      const key = propertyKeyFromToken(keyToken)
+      const key = propertyKeyFromToken(keyToken, parser.src)
 
       if (parser.peek()?.value === ':') {
         parser.advance()
@@ -127,7 +122,7 @@ export function parseObjectLiteral(
           end: parser.lastEnd(),
         })
       } else {
-        if (keyToken.kind !== 'identifier') {
+        if (keyToken.kind !== 'identifier' && keyToken.kind !== 'undefined') {
           throw new JSParseError(
             `Expected ':' after object key '${keyToken.value}'`,
             keyToken,
