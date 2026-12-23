@@ -545,6 +545,26 @@ describe('evaluator', () => {
   test('calls can be disabled entirely with allowCalls=false', () => {
     expect(() => ev('Math.max(1, 2)', { Math }, { allowCalls: false })).toThrow('not enabled')
   })
+  test('call permissions apply at runtime to the executed operations in a pipeline', () => {
+    const ctx = { double: (x: number) => x * 2, tag: () => 'tagged' }
+    const disabled = { allowCalls: false }
+    expect(compileExpression('false && double(1)', disabled).evaluate(ctx)).toBe(false)
+    expect(ev('1 |> % + 1', ctx, disabled)).toBe(2)
+    expect(() => ev('1 |> double(%)', ctx, disabled)).toThrow('not enabled')
+    expect(() => compileExpression('tag`x`', disabled).evaluate(ctx)).toThrow('not enabled')
+
+    const kinds: string[] = []
+    const options: EvalOptions = {
+      isCallableAllowed({ kind }) {
+        kinds.push(kind)
+        return true
+      },
+    }
+    const source = '1 |> tag`${double(%)}`'
+    expect(ev(source, ctx, options)).toBe('tagged')
+    expect(compileExpression(source, options).evaluate(ctx)).toBe('tagged')
+    expect(kinds).toEqual(['tagged-template', 'call', 'tagged-template', 'call'])
+  })
   test('regex literals can be disabled with allowRegexLiterals=false', () => {
     expect(() => ev('/abc/', {}, { allowRegexLiterals: false })).toThrow('not enabled')
   })

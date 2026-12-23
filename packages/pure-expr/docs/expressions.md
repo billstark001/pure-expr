@@ -111,7 +111,6 @@ const clause = parseIterationClause('[item, index] of entries.filter(active)')
 - `allowAssignments`: enable parsing assignment and update expressions; evaluation normally enables this automatically when `writes` is not `deny`
 - `allowMemberWrites`: additionally allow member assignment and update targets; evaluation requires `writes: 'commit'`
 - `allowIn`: enable the `in` operator
-- `allowCalls`: disable all calls, tagged templates, pipeline-internal calls, and arrow-function invocations when set to `false`
 - `allowRegexLiterals`: disable regex literals when set to `false`
 - `allowTemplateLiterals`: enable or disable untagged template literals
 - `allowTaggedTemplates`: enable or disable tagged template literals independently

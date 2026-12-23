@@ -80,6 +80,7 @@ export interface EvaluationTransactionResult<T = unknown> {
   rollback(): void
 }
 export type ObjectLiteralMode = 'none' | 'filter-blocked' | 'plain-object-only' | 'safe'
+/** Hack pipes evaluate their body directly. 'pipeline' is retained for legacy policy types. */
 export type JSCallKind = 'call' | 'pipeline' | 'tagged-template'
 export type JSCallable = CallableFunction
 export type PropertyAccessKind = 'property' | 'method'
@@ -110,6 +111,7 @@ export interface JSEvalOptions {
   allowIn?: boolean
   /** Permit object property mutation after parsing has enabled member write targets. */
   allowMemberWrites?: boolean
+  /** Check explicit calls and template tags at evaluation time, including in pipeline bodies. */
   allowCalls?: boolean
   functionMode?: FunctionMode
   allowRegexLiterals?: boolean

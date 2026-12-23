@@ -8,6 +8,8 @@ It is not suitable for general-purpose plugin execution or sandboxing untrusted 
 
 By default, only a conservative set of standard-library calls is allowed. Custom functions, methods, and template tags must be explicitly approved with `isCallableAllowed`.
 
+The evaluator checks permissions when it reaches a call. A skipped branch such as `false && f()` never requests permission. Ordinary calls, including `f(%)` in a pipeline, use `kind: 'call'`. Tags use `kind: 'tagged-template'`. The Hack pipe itself invokes no function. The `'pipeline'` member of `JSCallKind` remains for compatibility with older policies.
+
 For compatibility with the pre-hardening callable behavior, pass `allowAllCalls` as the policy:
 
 ```ts
@@ -25,6 +27,7 @@ evaluate(
 
 ## Evaluation Options
 
+- `allowCalls` set to `false` blocks explicit function, method, arrow and tag calls at runtime. Host getters, iterators and implicit conversions can still run.
 - `functionMode`: choose the function-evaluation backend; `default` uses evaluator-backed closures and `performance` uses a cached compiled backend for pure-expr-generated arrow functions
 - `maxSteps`: stop evaluation when the evaluator exceeds a runtime step budget
 - `contextPolicy`: independently control accepted inputs, per-evaluation isolation, and freezing
