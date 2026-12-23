@@ -260,7 +260,7 @@ export function createCompileRuntime(options: CompileRuntimeOptions): CompileRun
             consumeStep(state, node)
             const element = node.elements[index]
             const execute = elements[index]
-            if (element === null || execute === null) result.push(undefined)
+            if (element === null || execute === null) result.length += 1
             else if (element.type === 'SpreadElement')
               appendIterableValues(result, execute(state), element, state)
             else result.push(execute(state))

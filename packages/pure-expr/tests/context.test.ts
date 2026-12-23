@@ -85,6 +85,22 @@ describe('evaluation context policies', () => {
     expect(data.item.count).toBe(1)
   })
 
+  test.each(['none', 'deep'] as const)('preserves sparse arrays with %s freezing', (freeze) => {
+    const items: unknown[] = []
+    items.length = 3
+    const options = { contextPolicy: { isolation: 'deep-snapshot', freeze } } as const
+    const result = evaluate('items', { items }, options) as unknown[]
+    expect(result).not.toBe(items)
+    expect(result).toHaveLength(3)
+    expect(Object.keys(result)).toEqual([])
+    expect(Object.isFrozen(result)).toBe(freeze === 'deep')
+
+    items[1] = undefined
+    const copy = compileExpression('items', options).evaluate({ items }) as unknown[]
+    expect(copy).toHaveLength(3)
+    expect(Object.keys(copy)).toEqual(['1'])
+  })
+
   test('deep-frozen snapshots prevent structural mutation without freezing caller data', () => {
     const data = { item: { count: 1 } }
     const environment = createEvaluationEnvironment({

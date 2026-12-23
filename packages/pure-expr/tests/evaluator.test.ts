@@ -300,6 +300,15 @@ describe('evaluator', () => {
 
   // ── Array and object literals ─────────────────────────────────────
   test('array literal', () => expect(ev('[1, 2, 3]')).toEqual([1, 2, 3]))
+  test('array elisions create holes while spread materializes undefined', () => {
+    for (const run of [ev, (source: string) => compileExpression(source).evaluate({})]) {
+      const result = run('[,,1,,]') as unknown[]
+      expect(result).toHaveLength(4)
+      expect(Object.keys(result)).toEqual(['2'])
+      expect(run('[,].indexOf(undefined)')).toBe(-1)
+      expect(run('[...[,]].indexOf(undefined)')).toBe(0)
+    }
+  })
   test('array spread', () => expect(ev('[...a, 4]', { a: [1, 2, 3] })).toEqual([1, 2, 3, 4]))
   test('object literal', () => expect(ev('({ a: 1, b: 2 })')).toEqual({ a: 1, b: 2 }))
   test('object shorthand', () =>

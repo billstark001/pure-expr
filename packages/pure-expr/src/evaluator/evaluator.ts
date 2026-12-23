@@ -127,7 +127,7 @@ export function evalNode(node: ExpressionNode, state: EvalState): unknown {
       const result: unknown[] = []
       for (const element of node.elements) {
         consumeStep(state, node)
-        if (element === null) result.push(undefined)
+        if (element === null) result.length += 1
         else if (element.type === 'SpreadElement') {
           appendIterableValues(result, evalNode(element.argument, state), element, state)
         } else {

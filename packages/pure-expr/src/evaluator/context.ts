@@ -101,12 +101,15 @@ function clonePlainDataValue(
   visiting.add(value)
 
   for (const key of getOwnKeysForDataCopy(value, label)) {
-    if (Array.isArray(result) && key === 'length') continue
-
     const descriptor = getOwnDescriptorForDataCopy(value, key, label)
     if (!descriptor) continue
     if ('get' in descriptor || 'set' in descriptor) {
       throw new JSEvalError(`${label} must not contain accessor properties`)
+    }
+    if (Array.isArray(result) && key === 'length') {
+      // Copying indexed properties alone loses trailing holes.
+      result.length = descriptor.value as number
+      continue
     }
 
     Object.defineProperty(result, key, {
