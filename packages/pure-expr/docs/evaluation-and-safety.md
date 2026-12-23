@@ -107,4 +107,4 @@ Member writes are rejected in `overlay` and `transaction` modes because mutating
 - Untagged template literals reject invalid escape sequences. Tagged template literals preserve raw text and expose undefined cooked values for those segments.
 - Expression scanning cannot infer author intent when host text is itself a valid continuation. Select the interpolation profile or provide a boundary predicate for ambiguous host syntaxes.
 - `compileExpression(...)` precompiles the complete restricted ESTree into cached evaluator closures. `functionMode: 'performance'` additionally precompiles generated arrow bodies and parameter binders while preserving the same safety and budget semantics.
-- The emitted syntax targets ES2015 for bundlers and downstream transpilers, but runtime features such as bigint and newer built-ins still depend on the host.
+- The package emits ES2016 syntax and requires a runtime with BigInt support. If you transpile dependencies, preserve the `**` operator. Rewriting it as `Math.pow` breaks BigInt exponentiation.

@@ -7,6 +7,16 @@ for (const name of ['parseTemplate', 'compileTemplate', 'renderTemplate']) {
   if (name in core) throw new Error(`Unexpected pure-expr export: ${name}`)
 }
 
+// Downleveling ** to Math.pow breaks BigInt in the published bundles.
+const powerContext = { base: 2n }
+if (
+  core.evaluate('2n ** 3n') !== 8n ||
+  core.compile('base **= 3n', { writes: 'commit' }).evaluate(powerContext) !== 8n ||
+  powerContext.base !== 8n
+) {
+  throw new Error('Packed BigInt exponentiation failed')
+}
+
 const env = core.createEvaluationEnvironment({ data: { count: 2 } })
 const options = { evalOptions: { isCallableAllowed: defaultCallPermissionPolicy } }
 const source = 'Total {{ count + 1 }}'

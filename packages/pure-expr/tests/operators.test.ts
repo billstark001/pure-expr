@@ -128,6 +128,18 @@ describe('operator registry contracts', () => {
     },
   )
 
+  test('exponentiation preserves BigInt values and numeric type errors', () => {
+    expect(evaluate('2n ** 3n')).toBe(8n)
+    expect(compileExpression('2n ** 3n').evaluate()).toBe(8n)
+    for (const [source, error] of [
+      ['2n ** 3', TypeError],
+      ['2n ** -1n', RangeError],
+    ] as const) {
+      expect(() => evaluate(source)).toThrow(error)
+      expect(() => compileExpression(source).evaluate()).toThrow(error)
+    }
+  })
+
   const logicalCases: ReadonlyArray<readonly [string, unknown, unknown, unknown]> = [
     ['&&', true, 2, 2],
     ['||', false, 2, 2],

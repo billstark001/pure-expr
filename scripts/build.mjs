@@ -13,7 +13,8 @@ const sharedOptions = {
   // The root test config maps package names to sources, which would inline dependencies.
   tsconfig: 'tsconfig.build.json',
   outbase: 'src',
-  target: 'es2015',
+  // Preserve ** so the evaluator can use native BigInt exponentiation.
+  target: 'es2016',
   platform: 'neutral',
   sourcemap: true,
 }

@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Moved `parseTemplate`, `compileTemplate`, `renderTemplate`, and their associated types to `@pure-expr/template`. The root entrypoint no longer exports these helpers and the `pure-expr/template` subpath has been removed. JavaScript template literals and tagged templates remain in `pure-expr`.
 
+### Fixed
+
+- Fixed BigInt `**` and `**=` in the ESM and CommonJS builds. The emitted syntax now targets ES2016 to preserve native exponentiation.
+
 ### Deprecated
 
 The following imports still work and emit a deprecation warning when loaded. Only the module path needs to change.
