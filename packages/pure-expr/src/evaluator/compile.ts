@@ -36,11 +36,12 @@ import {
   isAssignmentShortCircuited,
   readProperty,
   resolveIdentifier,
+  toPropertyKey,
   writeProperty,
 } from './operations.js'
 import { BLOCKED_PROPS } from './security.js'
 import { consumeStep } from './state.js'
-import { getTaggedTemplateObject } from './templates.js'
+import { getTaggedTemplateObject, templateSubstitution } from './templates.js'
 import {
   type CompiledArgumentEvaluator,
   type CompiledArrowRuntime,
@@ -288,7 +289,7 @@ export function createCompileRuntime(options: CompileRuntimeOptions): CompileRun
             else {
               consumeStep(state, node)
               const key = property.key!(state)
-              if (BLOCKED_PROPS.has(key))
+              if (typeof key === 'string' && BLOCKED_PROPS.has(key))
                 throw new JSEvalError(`Property '${key}' is not accessible`, node)
               result[key] = property.execute(state)
             }
@@ -302,7 +303,8 @@ export function createCompileRuntime(options: CompileRuntimeOptions): CompileRun
           let result = ''
           for (let index = 0; index < node.quasis.length; index += 1) {
             result += node.quasis[index].value.cooked ?? node.quasis[index].value.raw
-            if (index < expressions.length) result += String(expressions[index](state))
+            if (index < expressions.length)
+              result += templateSubstitution(expressions[index](state))
           }
           return result
         })
@@ -463,7 +465,7 @@ export function createCompileRuntime(options: CompileRuntimeOptions): CompileRun
       return () => key
     }
     const property = compileNode(node.property)
-    return (state) => String(property(state))
+    return (state) => toPropertyKey(property(state))
   }
 
   function compileKeyEvaluator(node: ExpressionNode, computed: boolean): CompiledKeyEvaluator {
@@ -472,7 +474,7 @@ export function createCompileRuntime(options: CompileRuntimeOptions): CompileRun
       return () => key
     }
     const execute = compileNode(node)
-    return (state) => String(execute(state))
+    return (state) => toPropertyKey(execute(state))
   }
 
   function compileArgumentEvaluators(

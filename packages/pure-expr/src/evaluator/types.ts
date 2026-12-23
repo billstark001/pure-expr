@@ -129,7 +129,7 @@ export type EmulatedTemplateStringsArray = TemplateStringsArray & {
 
 export type CompiledNodeEvaluator = (state: EvalState) => unknown
 export type CompiledArrowBinding = (value: unknown, state: EvalState) => void
-export type CompiledKeyEvaluator = (state: EvalState) => string
+export type CompiledKeyEvaluator = (state: EvalState) => string | symbol
 
 export interface CompiledArgumentEvaluator {
   node: ExpressionNode

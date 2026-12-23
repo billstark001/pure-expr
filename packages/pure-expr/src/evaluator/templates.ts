@@ -4,6 +4,12 @@ import type { EmulatedTemplateStringsArray, TaggedTemplateArrayMode } from './ty
 const SPEC_TEMPLATE_OBJECT_CACHE = new WeakMap<TemplateLiteral, EmulatedTemplateStringsArray>()
 const LOOSE_TEMPLATE_OBJECT_CACHE = new WeakMap<TemplateLiteral, EmulatedTemplateStringsArray>()
 
+export function templateSubstitution(value: unknown): string {
+  // Unlike String(value), native template substitution rejects symbols.
+  // oxlint-disable-next-line typescript/restrict-template-expressions
+  return `${value}`
+}
+
 function createTaggedTemplateObject(
   node: TemplateLiteral,
   mode: TaggedTemplateArrayMode,

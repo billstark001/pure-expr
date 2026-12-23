@@ -11,6 +11,7 @@ import { isLogicalAssignmentOperator, type SupportedAssignmentOperator } from '.
 import {
   assignScopeBinding,
   getObjectLiteralMode,
+  isObjectLike,
   isPlainObjectRecord,
   resolveScopeBinding,
 } from './context.js'
@@ -212,6 +213,14 @@ export function applyUpdateOperator(node: UpdateExpression, value: unknown): Upd
       ? updated++
       : updated--
   return { result, updated }
+}
+
+export function toPropertyKey(value: unknown): string | symbol {
+  if (typeof value === 'symbol' || typeof value === 'string') return value
+  if (!isObjectLike(value)) return String(value)
+  // Let the engine perform ToPropertyKey once, including boxed symbols and
+  // objects whose Symbol.toPrimitive returns a symbol for the string hint.
+  return Reflect.ownKeys({ [value as unknown as PropertyKey]: true })[0]
 }
 
 export function assertPropertyAllowed(

@@ -520,6 +520,8 @@ export function getObjectLiteralMode(opts: Readonly<JSEvalOptions>): ObjectLiter
   return opts.objectLiteralMode ?? DEFAULT_OBJECT_LITERAL_MODE
 }
 
-export function createObjectLiteralResult(mode: ObjectLiteralMode): Record<string, unknown> {
+export function createObjectLiteralResult(
+  mode: ObjectLiteralMode,
+): Record<string | symbol, unknown> {
   return mode === 'safe' ? createNullPrototypeRecord() : {}
 }

@@ -11,11 +11,12 @@ import {
   getObjectLiteralMode,
   isObjectLike,
 } from './context.js'
-import { copyDataProperties, readProperty } from './operations.js'
+import { copyDataProperties, readProperty, toPropertyKey } from './operations.js'
 import { consumeStep } from './state.js'
 import {
   type CompiledArrowBinding,
   type CompiledArrowParameterEvaluator,
+  type CompiledKeyEvaluator,
   type CompiledNodeEvaluator,
   type EvalState,
   type JSCallable,
@@ -157,7 +158,7 @@ export function compileArrowBinding(
         }
 
         const source = Object(value) as Record<string, unknown>
-        const excluded = restName ? new Set<string>() : undefined
+        const excluded = restName ? new Set<string | symbol>() : undefined
 
         for (const property of properties) {
           const key = property.key(state)
@@ -179,7 +180,7 @@ function compileKeyResolver(
   keyNode: ExpressionNode,
   computed: boolean,
   compileNode: (node: ExpressionNode) => CompiledNodeEvaluator,
-): (state: EvalState) => string {
+): CompiledKeyEvaluator {
   if (!computed && keyNode.type === 'Identifier') {
     const key = keyNode.name
     return () => key
@@ -190,7 +191,7 @@ function compileKeyResolver(
   }
 
   const execute = compileNode(keyNode)
-  return (state) => String(execute(state))
+  return (state) => toPropertyKey(execute(state))
 }
 
 export function bindArrowParameters(
@@ -246,7 +247,7 @@ export function bindArrowBinding(
 
       const source = Object(value) as Record<string, unknown>
       const rest = binding.properties.find((property) => property.type === 'RestElement')
-      const excluded = rest ? new Set<string>() : undefined
+      const excluded = rest ? new Set<string | symbol>() : undefined
 
       for (const property of binding.properties) {
         if (property.type === 'RestElement') continue
@@ -338,10 +339,10 @@ function getBindingKey(
   computed: boolean,
   state: EvalState,
   evalNode: (node: ExpressionNode, state: EvalState) => unknown,
-): string {
+): string | symbol {
   if (!computed && keyNode.type === 'Identifier') return keyNode.name
   if (!computed && keyNode.type === 'Literal') return String(keyNode.value)
-  return String(evalNode(keyNode, state))
+  return toPropertyKey(evalNode(keyNode, state))
 }
 
 function getRestIdentifier(binding: BindingPattern): Identifier {

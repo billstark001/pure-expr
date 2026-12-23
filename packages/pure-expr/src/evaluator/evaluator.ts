@@ -54,6 +54,7 @@ import {
   readProperty,
   resolveDirectLocalIdentifier,
   resolveIdentifier,
+  toPropertyKey,
   writeProperty,
 } from './operations.js'
 import { BLOCKED_PROPS } from './security.js'
@@ -63,7 +64,7 @@ import {
   createScopedEvalState,
   ensureEvalScope,
 } from './state.js'
-import { getTaggedTemplateObject } from './templates.js'
+import { getTaggedTemplateObject, templateSubstitution } from './templates.js'
 import {
   type EvalState,
   type EvaluationScope,
@@ -144,12 +145,11 @@ export function evalNode(node: ExpressionNode, state: EvalState): unknown {
           copyDataProperties(result, evalNode(property.argument, state), node, state)
         } else {
           consumeStep(state, node)
-          const key = property.computed
-            ? String(evalNode(property.key, state))
-            : property.key.type === 'Identifier'
+          const key =
+            !property.computed && property.key.type === 'Identifier'
               ? property.key.name
-              : String(evalNode(property.key, state))
-          if (BLOCKED_PROPS.has(key)) {
+              : toPropertyKey(evalNode(property.key, state))
+          if (typeof key === 'string' && BLOCKED_PROPS.has(key)) {
             throw new JSEvalError(`Property '${key}' is not accessible`, node)
           }
           result[key] = evalNode(property.value, state)
@@ -338,14 +338,16 @@ function evalLogical(node: LogicalExpression, state: EvalState): unknown {
   )
 }
 
-function memberKey(node: MemberExpression, state: EvalState): string {
-  return node.computed ? String(evalNode(node.property, state)) : (node.property as Identifier).name
+function memberKey(node: MemberExpression, state: EvalState): string | symbol {
+  return node.computed
+    ? toPropertyKey(evalNode(node.property, state))
+    : (node.property as Identifier).name
 }
 
 function evalMemberReference(
   node: MemberExpression,
   state: EvalState,
-): { readonly target: unknown; readonly key: string } {
+): { readonly target: unknown; readonly key: string | symbol } {
   const target = evalNode(node.object, state)
   const key = memberKey(node, state)
   assertWritableMemberReference(node, target)
@@ -563,7 +565,8 @@ function evalTemplateLiteral(node: TemplateLiteral, state: EvalState): string {
   let result = ''
   for (let index = 0; index < node.quasis.length; index += 1) {
     result += node.quasis[index].value.cooked ?? node.quasis[index].value.raw
-    if (index < node.expressions.length) result += String(evalNode(node.expressions[index], state))
+    if (index < node.expressions.length)
+      result += templateSubstitution(evalNode(node.expressions[index], state))
   }
   return result
 }
