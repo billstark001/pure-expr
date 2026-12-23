@@ -1,9 +1,25 @@
 import { compileTemplate, parseTemplate, renderTemplate } from '@pure-expr/template'
+import {
+  compileSchema,
+  compileSchemaAst,
+  parseSchema,
+  type SchemaDefinitionSnapshot,
+  SchemaError,
+  type SchemaErrorCode,
+} from '@pure-expr/zod'
+import type { CallExpression } from 'estree'
 import * as core from 'pure-expr'
 import { defaultCallPermissionPolicy } from 'pure-expr/call-permission'
 import { collectScanTokens } from 'pure-expr/embedded'
 
-for (const name of ['parseTemplate', 'compileTemplate', 'renderTemplate']) {
+for (const name of [
+  'parseTemplate',
+  'compileTemplate',
+  'renderTemplate',
+  'compileSchema',
+  'compileSchemaAst',
+  'parseSchema',
+]) {
   if (name in core) throw new Error(`Unexpected pure-expr export: ${name}`)
 }
 
@@ -39,4 +55,39 @@ if (
   renderTemplate('{{ missing }}', env).errors[0]?.kind !== 'eval'
 ) {
   throw new Error('Packed expression and template APIs failed to interoperate')
+}
+
+const parsed = parseSchema('z.object({ name: z.string().min(1) })')
+const snapshot: SchemaDefinitionSnapshot = parsed.compiled.definition
+const accepted: boolean = parsed.compiled.validate({ name: 'Ada' })
+function rejectsSnapshotEdits(value: typeof parsed.definition) {
+  if (value.type !== 'object' || value.properties.name.type !== 'string') return false
+  try {
+    // @ts-expect-error Nested constraints in the compiled snapshot are read-only.
+    value.properties.name.minLength = 0
+  } catch (error) {
+    return error instanceof TypeError
+  }
+  return false
+}
+const code: SchemaErrorCode = new SchemaError('Invalid definition').code
+const original: CallExpression = parsed.ast
+const schema = compileSchemaAst(original)
+const normalized: CallExpression = schema.toESTree()
+const expression: core.CallExpression = schema.toESTree()
+const restored = compileSchema(schema.definition)
+if (
+  !accepted ||
+  snapshot !== parsed.definition ||
+  !rejectsSnapshotEdits(snapshot) ||
+  code !== 'invalid_definition' ||
+  !original.loc ||
+  !compileSchemaAst(normalized).safeParse({ name: 'Ada' }).success ||
+  compileSchemaAst(expression).toJSONSchema({ io: 'input' }).additionalProperties !== false ||
+  !schema.safeParse({ name: 'Ada' }).success ||
+  schema.toZod().safeParse({ name: '' }).success ||
+  !restored.safeParse({ name: 'Ada' }).success ||
+  restored.safeParse({ name: 'Ada', extra: true }).success
+) {
+  throw new Error('Packed schema validation failed')
 }
