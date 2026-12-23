@@ -9,27 +9,33 @@ pnpm install
 pnpm run ci
 ```
 
-`pnpm run ci` checks lint rules, formatting, and types, then runs tests, builds, and package checks for both [pure-expr](../packages/pure-expr/README.md) and [@pure-expr/template](../packages/template/README.md). The package check installs the tarballs in a temporary project and exercises TypeScript, ESM, and CommonJS imports. It does not publish anything. CI runs on Node.js 22 and 24.
+`pnpm run ci` checks lint rules, formatting, and types, then runs tests, builds, and package checks for [pure-expr](../packages/pure-expr/README.md), [@pure-expr/template](../packages/template/README.md), and [@pure-expr/zod](../packages/zod/README.md). The package check installs the tarballs in a temporary project and exercises TypeScript, ESM, and CommonJS imports. It does not publish anything. CI runs on Node.js 22 and 24.
 
 Oxlint uses `oxlint-tsgolint` to detect deprecated API usage, unhandled promises, and other issues that require type information. TypeScript checks the workspace separately with `tsc`.
 
 Oxlint sorts named imports within braces. Oxfmt sorts import statements and preserves the relative order of side-effect imports. Install the recommended Oxc extension in VS Code to use the same settings on save.
 
-| Task                                            | Command                                                                            |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Apply lint fixes and format files               | `pnpm run fix`                                                                     |
-| Format files and sort import statements         | `pnpm run format`                                                                  |
-| Check lint and formatting without writing files | `pnpm run check`                                                                   |
-| Run one check                                   | `pnpm run lint`, `pnpm run format:check`, or `pnpm run typecheck`                  |
-| Run all tests                                   | `pnpm run test`                                                                    |
-| Run one package's tests                         | `pnpm --filter pure-expr run test` or `pnpm --filter @pure-expr/template run test` |
-| Watch tests or collect coverage                 | `pnpm run test:watch` or `pnpm run coverage`                                       |
-| Build both packages in dependency order         | `pnpm run build`                                                                   |
-| Check the built packages                        | `pnpm run pack:check`                                                              |
+| Task                                            | Command                                                                               |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Apply lint fixes and format files               | `pnpm run fix`                                                                        |
+| Format files and sort import statements         | `pnpm run format`                                                                     |
+| Check lint and formatting without writing files | `pnpm run check`                                                                      |
+| Run one check                                   | `pnpm run lint`, `pnpm run format:check`, or `pnpm run typecheck`                     |
+| Run all tests                                   | `pnpm run test`                                                                       |
+| Run one package's tests                         | `pnpm --filter <package-name> run test`, e.g. `pnpm --filter @pure-expr/zod run test` |
+| Watch tests or collect coverage                 | `pnpm run test:watch` or `pnpm run coverage`                                          |
+| Build all packages in dependency order          | `pnpm run build`                                                                      |
+| Check the built packages                        | `pnpm run pack:check`                                                                 |
 
 ## Package Boundaries
 
-Keep the expression engine independent of the template renderer. The renderer imports the core API from `pure-expr` and uses `pure-expr/embedded` to scan placeholder boundaries, reuse tokens, and enforce the same parser limits as standalone expressions.
+Keep the expression engine independent of both extensions. The template renderer imports the core API from `pure-expr` and uses `pure-expr/embedded` to scan placeholder boundaries, reuse tokens, and enforce the same parser limits as standalone expressions.
+
+The [Zod package](../packages/zod/README.md) uses the public `parseExpression` API. It translates a subset of the AST into a JSON definition and builds a validator from it. Keep Zod and all schema-specific rules inside `packages/zod`. Run `pnpm --filter @pure-expr/zod... run build` to build it with its core dependency.
+
+When extending the [schema language](../packages/zod/docs/schemas.md), normalize aliases in `parser.ts`. For a new definition variant, update the TypeScript union and runtime grammar in `definition.ts`, the validator in `compiler.ts` and the canonical expression in `estree.ts`. Test accepted and rejected cases through source, external ESTree and saved definitions. Compare the parsed data and issues after a round trip and check both input and output JSON Schemas.
+
+The [external TypeScript example](../examples/zod-types/README.md) uses the workspace's development dependency on `astring` to print a native Zod declaration. The package check runs the generator against the installed tarball, checks the inferred input and output types with `tsc`, and executes the generated validator. A separate fixed fixture prints a native Zod module and compares its parsed values, defaults and validation issues with the installed package. The unit tests use Ajv to check exported JSON Schemas against their meta-schemas. Keep both tools in the workspace's development dependencies.
 
 Tests resolve these imports to workspace source files. The build keeps them as package imports so consumers share one expression engine. When building the template package from a clean checkout, use `pnpm --filter @pure-expr/template... run build` to build its core dependency first.
 
@@ -58,4 +64,4 @@ The string benchmark measures parsing and reading quoted strings and template li
 
 ## Publishing
 
-Pushing a new `name@version` tag publishes one package directly to npm. Manual runs only preview the tarball. See [Publishing packages to npm](publishing.md) for trusted publisher setup, the one-time staging step for a new package, and the release order.
+The release workflow accepts `name@version` tags for `pure-expr` and `@pure-expr/template`. Manual runs preview one of those packages. The Zod prototype participates in local and CI tarball checks. See [Publishing packages to npm](publishing.md) for the supported targets and release order.

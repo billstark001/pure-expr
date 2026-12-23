@@ -1,11 +1,12 @@
 # pure-expr
 
-This pnpm workspace contains two TypeScript packages. Both ship ESM, CommonJS, and type declarations.
+This pnpm workspace contains three TypeScript packages. Each builds ESM, CommonJS, and type declarations.
 
 | Package                                              | Purpose                                                                           | Guides                                                                                                                            |
 | ---------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | [`pure-expr`](packages/pure-expr/README.md)          | Parse, compile, and evaluate JavaScript-like expressions in a controlled context. | [Expressions](packages/pure-expr/docs/expressions.md) · [Evaluation and safety](packages/pure-expr/docs/evaluation-and-safety.md) |
 | [`@pure-expr/template`](packages/template/README.md) | Render text templates with brace or dollar interpolation.                         | [Templates](packages/template/docs/templates.md)                                                                                  |
+| [`@pure-expr/zod`](packages/zod/README.md)           | Compile restricted Zod expressions and validate JSON documents (prototype).       | [Schemas and validation](packages/zod/docs/schemas.md)                                                                            |
 
 ## Quick Start
 
@@ -27,6 +28,22 @@ renderTemplate('Total: {{ price * quantity }}', order)
 
 Expressions are read-only by default. Function calls require permission. Read the [security and runtime limits](packages/pure-expr/docs/evaluation-and-safety.md#security-and-runtime-limits) before accepting user input.
 
+## Validating JSON documents
+
+The [`@pure-expr/zod` workspace prototype](packages/zod/README.md#try-the-prototype) reads a restricted schema expression without executing it. Compile once and reuse the validator for each document.
+
+```ts
+import { compileSchema } from '@pure-expr/zod'
+
+const item = compileSchema(
+  'z.object({ count: z.int().nonnegative(), label: z.string().optional() })',
+)
+item.validate({ count: 2 }) // true
+item.validate({ count: 2, extra: true }) // false
+```
+
+Both object spellings reject unknown fields. See the [schema language and limits](packages/zod/docs/schemas.md) for the supported subset and the [external build example](examples/zod-types/README.md) for generating a typed Zod module. The npm release workflow currently covers the core and template packages only.
+
 ## Migrating from pure-expr 0.4
 
 Starting with `pure-expr` 0.5, import `parseTemplate`, `compileTemplate`, `renderTemplate`, and their associated types from `@pure-expr/template`. Both the old root exports and the `pure-expr/template` entrypoint have been removed.
@@ -43,9 +60,11 @@ Template syntax and options are unchanged. JavaScript template literals and tagg
 ## Development
 
 - [Local checks and benchmarks](docs/development.md)
+- [Generate TypeScript types from a Zod expression](examples/zod-types/README.md)
 - [Publishing packages to npm](docs/publishing.md)
 - [Core changelog](CHANGELOG.md)
 - [Template changelog](packages/template/CHANGELOG.md)
+- [Zod changelog](packages/zod/CHANGELOG.md)
 
 ## License
 

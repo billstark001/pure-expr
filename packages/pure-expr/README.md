@@ -51,6 +51,7 @@ JavaScript template literals and tagged templates are part of the expression lan
 
 - [Expressions](docs/expressions.md) — syntax, parsing, scanning, ASTs, and the lexer
 - [Evaluation and safety](docs/evaluation-and-safety.md) — call permissions, context isolation, writes, budgets, and security limits
+- [Zod extension prototype](https://github.com/billstark001/pure-expr/tree/main/packages/zod) — validate JSON documents from restricted schema expressions using the parser
 - [Changelog](https://github.com/billstark001/pure-expr/blob/main/CHANGELOG.md)
 
 ## License

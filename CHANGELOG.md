@@ -1,6 +1,6 @@
 # Changelog
 
-This changelog covers `pure-expr`, including text templates through 0.4. For subsequent template releases, see the [`@pure-expr/template` changelog](packages/template/CHANGELOG.md).
+This changelog covers `pure-expr`, including text templates through 0.4. The extensions have separate changelogs for [`@pure-expr/template`](packages/template/CHANGELOG.md) and [`@pure-expr/zod`](packages/zod/CHANGELOG.md).
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 

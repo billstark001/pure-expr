@@ -1,11 +1,13 @@
 # Publishing packages to npm
 
-The [Publish to npm workflow](../.github/workflows/publish.yml) publishes one stable version directly to npm when you push a new Git tag. Each package has its own version and GitHub environment. Only new package names need a one-time manual stage.
+The [Publish to npm workflow](../.github/workflows/publish.yml) publishes one stable version directly to npm when you push a new Git tag for a package in the table below. Each release target has its own version and GitHub environment. Only new package names need a one-time manual stage.
 
 | Package               | Example Git tag             | GitHub environment | Allowed deployment tags |
 | --------------------- | --------------------------- | ------------------ | ----------------------- |
 | `pure-expr`           | `pure-expr@0.5.0`           | `npm-core`         | `pure-expr@*`           |
 | `@pure-expr/template` | `@pure-expr/template@0.1.0` | `npm-template`     | `@pure-expr/template@*` |
+
+The [`@pure-expr/zod` prototype](../packages/zod/README.md) participates in `pnpm run ci`, including the temporary tarball installation. The workflow has no manual preview or tag trigger for it. Enabling a release would also require adding the package to the workflow's target selection and manifest checks, and configuring its own environment and trusted publisher.
 
 ## Release a version
 
