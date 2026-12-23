@@ -199,7 +199,8 @@ export class JSExpressionParser {
   // #region Expression parsing
 
   private parseSequenceExpr(rollbackOnIncomplete = false): ExpressionNode {
-    let left = this.parseAssignmentExpr(rollbackOnIncomplete)
+    const first = this.parseAssignmentExpr(rollbackOnIncomplete)
+    let expressions: ExpressionNode[] | undefined
 
     while (this.peek()?.kind === 'op' && this.peek()!.value === ',') {
       const continuationStart = this.pos
@@ -214,16 +215,18 @@ export class JSExpressionParser {
         }
         throw error
       }
-      left = {
-        type: 'SequenceExpression',
-        expressions:
-          left.type === 'SequenceExpression' ? [...left.expressions, right] : [left, right],
-        start: left.start,
-        end: this.lastEnd(),
-      } satisfies SequenceExpression
+      // Flatten a leading grouped sequence once, keeping its own array intact.
+      expressions ??= first.type === 'SequenceExpression' ? first.expressions.slice() : [first]
+      expressions.push(right)
     }
 
-    return left
+    if (!expressions) return first
+    return {
+      type: 'SequenceExpression',
+      expressions,
+      start: first.start,
+      end: this.lastEnd(),
+    } satisfies SequenceExpression
   }
 
   // A right operand can finish the enclosing prefix. Delimited subexpressions
