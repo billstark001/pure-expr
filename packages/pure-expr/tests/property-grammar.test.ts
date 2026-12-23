@@ -23,6 +23,25 @@ describe('property names and literal syntax', () => {
     },
   )
 
+  test.each(['class', 'if', 'this', 'super', 'in', 'instanceof', 'typeof', 'void', 'await'])(
+    'accepts %s only as an explicit property name',
+    (name) => {
+      expect(() => parseExpression('({' + name + '})')).toThrow(JSParseError)
+      expect(() => parseExpression('(' + name + ') => 1')).toThrow(JSParseError)
+      expect(() => parseBindingPattern('{' + name + '}')).toThrow(JSParseError)
+      const input = { o: { [name]: 42 } }
+      expect(evaluate('o.' + name, input)).toBe(42)
+      expect(evaluate('(({' + name + ': x}) => x)(o)', input)).toBe(42)
+    },
+  )
+
+  test('distinguishes reserved identifiers from contextual names', () => {
+    for (const name of ['in', 'instanceof', 'if', 'switch', 'this', 'super']) {
+      expect(() => parseExpression(name)).toThrow(JSParseError)
+    }
+    expect(evaluate('(({of, get}) => of + get)({of: 2, get: 3})')).toBe(5)
+  })
+
   test('requires commas after object spread and permits trailing commas', () => {
     expect(() => parseExpression('({...x y:2})')).toThrow(JSParseError)
     expect(() => parseExpression('({...x ...y})')).toThrow(JSParseError)

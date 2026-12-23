@@ -406,7 +406,7 @@ describe('evaluator', () => {
     )
   })
   test('arrow functions reject lexical this-like references', () => {
-    expect(() => parseExpression('() => this')).toThrow("do not support 'this'")
+    expect(() => parseExpression('() => this')).toThrow("'this' is not allowed")
     expect(() => parseExpression('() => arguments')).toThrow("do not support 'arguments'")
   })
   test('arrow functions reject block bodies', () => {

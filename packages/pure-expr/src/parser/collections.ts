@@ -1,6 +1,7 @@
 import type { JSToken } from '../lexer/index.js'
 import { checkLimit, type ParseBudget } from './budget.js'
 import { JSIncompleteParseError, JSParseError } from './errors.js'
+import { RESERVED_IDENTIFIERS } from './grammar.js'
 import type {
   ArrayExpression,
   ExpressionNode,
@@ -122,7 +123,10 @@ export function parseObjectLiteral(
           end: parser.lastEnd(),
         })
       } else {
-        if (keyToken.kind !== 'identifier' && keyToken.kind !== 'undefined') {
+        if (
+          (keyToken.kind !== 'identifier' && keyToken.kind !== 'undefined') ||
+          RESERVED_IDENTIFIERS.has(keyToken.value)
+        ) {
           throw new JSParseError(
             `Expected ':' after object key '${keyToken.value}'`,
             keyToken,

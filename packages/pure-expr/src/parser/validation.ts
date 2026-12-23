@@ -1,6 +1,5 @@
 import type { JSToken } from '../lexer/types.js'
 import { JSParseError } from './errors.js'
-import { FORBIDDEN_ARROW_REFERENCE_IDENTIFIERS } from './grammar.js'
 import type {
   ArrowFunctionExpression,
   BindingPattern,
@@ -128,7 +127,7 @@ function validateArrowReferences(node: ExpressionNode, src: string): void {
     case 'TopicReference':
       return
     case 'Identifier':
-      if (FORBIDDEN_ARROW_REFERENCE_IDENTIFIERS.has(node.name)) {
+      if (node.name === 'arguments') {
         throw new JSParseError(
           `Arrow functions do not support '${node.name}' in this context`,
           undefined,

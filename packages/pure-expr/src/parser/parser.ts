@@ -29,7 +29,7 @@ import {
 } from './collections.js'
 import { JSIncompleteParseError, JSParseError, type JSParserOptions } from './errors.js'
 import { finalizeAst } from './finalize.js'
-import { FORBIDDEN_PREFIX_IDENTIFIERS } from './grammar.js'
+import { RESERVED_IDENTIFIERS } from './grammar.js'
 import type {
   ArrowFunctionExpression,
   BinaryExpression,
@@ -364,6 +364,13 @@ export class JSExpressionParser {
 
       try {
         // ── Postfix: member access, call, optional chaining ──────────
+        if (
+          left.type === 'UpdateExpression' &&
+          !this.parenthesizedNodes.has(left) &&
+          (t.kind === 'template' || (t.kind === 'op' && ['.', '?.', '[', '('].includes(t.value)))
+        ) {
+          throw new JSParseError('Parenthesize the update expression before chaining', t, this.src)
+        }
         if (t.kind === 'op' && t.value === '.' && PREC.POSTFIX >= minPrec) {
           this.advance()
           const prop = this.expectPropertyName('.')
@@ -714,10 +721,6 @@ export class JSExpressionParser {
 
     // ── Identifier ──────────────────────────────────────────────────
     if (t.kind === 'identifier') {
-      // Forbidden constructs in prefix position
-      if (FORBIDDEN_PREFIX_IDENTIFIERS.has(t.value))
-        throw new JSParseError(`'${t.value}' is not allowed in read-only expressions`, t, this.src)
-
       // Unary keyword operators
       if (isUnaryKeywordOperator(t.value)) {
         this.advance()
@@ -743,6 +746,9 @@ export class JSExpressionParser {
         return { type: 'AwaitExpression', argument, start: t.start, end: this.lastEnd() }
       }
 
+      if (RESERVED_IDENTIFIERS.has(t.value)) {
+        throw new JSParseError(`'${t.value}' is not allowed as an identifier`, t, this.src)
+      }
       this.advance()
       return { type: 'Identifier', name: t.value, start: t.start, end: t.end }
     }

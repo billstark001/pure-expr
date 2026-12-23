@@ -82,7 +82,7 @@ describe('syntax budgets', () => {
   })
 
   test('rejects excessive nodes before recursive validation and finalization', () => {
-    expect(() => parseExpression('x => this.a.b.c', { maxAstDepth: 2 })).toThrow(
+    expect(() => parseExpression('x => arguments.a.b.c', { maxAstDepth: 2 })).toThrow(
       'maximum AST depth',
     )
     expect(() => parseExpression('x,y,z,', { maxAstNodes: 2 })).toThrow('maximum AST node count')

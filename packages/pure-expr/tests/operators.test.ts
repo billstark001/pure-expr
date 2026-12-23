@@ -160,6 +160,16 @@ describe('operator registry contracts', () => {
     },
   )
 
+  test.each(['.p', '?.p', '[0]', '()', '`tag`'])(
+    'requires grouping before chaining %s after a postfix update',
+    (suffix) => {
+      const options = { allowAssignments: true }
+      expect(() => parseExpression('x++' + suffix, options)).toThrow(JSParseError)
+      expect(() => parseExpression('x--' + suffix, options)).toThrow(JSParseError)
+      expect(() => parseExpression('(x++)' + suffix, options)).not.toThrow()
+    },
+  )
+
   test('allows unary exponents while preserving right associativity', () => {
     expect(evaluate('2 ** -2')).toBe(0.25)
     expect(compileExpression('2 ** -(2 ** 2)').evaluate()).toBe(1 / 16)

@@ -1,21 +1,43 @@
-export const FORBIDDEN_PREFIX_IDENTIFIERS = new Set([
-  'new',
-  'delete',
-  'yield',
-  'return',
-  'throw',
-  'var',
-  'let',
-  'const',
-  'function',
+// IdentifierName admits these spellings as explicit property names. A
+// shorthand property also needs a valid identifier reference. Literal
+// keywords (true, false, null) have separate token kinds.
+export const RESERVED_IDENTIFIERS = new Set([
+  'await',
+  'break',
+  'case',
+  'catch',
   'class',
-])
-
-export const FORBIDDEN_ARROW_BINDING_IDENTIFIERS = new Set([
-  ...FORBIDDEN_PREFIX_IDENTIFIERS,
-  'arguments',
+  'const',
+  'continue',
+  'debugger',
+  'default',
+  'delete',
+  'do',
+  'else',
+  'enum',
+  'export',
+  'extends',
+  'finally',
+  'for',
+  'function',
+  'if',
+  'import',
+  'in',
+  'instanceof',
+  'let',
+  'new',
+  'return',
   'super',
+  'switch',
   'this',
+  'throw',
+  'try',
+  'typeof',
+  'var',
+  'void',
+  'while',
+  'with',
+  'yield',
 ])
 
-export const FORBIDDEN_ARROW_REFERENCE_IDENTIFIERS = new Set(['arguments', 'super', 'this'])
+export const FORBIDDEN_ARROW_BINDING_IDENTIFIERS = new Set([...RESERVED_IDENTIFIERS, 'arguments'])
