@@ -21,6 +21,12 @@ import {
 } from './char-codes.js'
 
 export function cookTemplate(raw: string): string | null {
+  const firstEscape = raw.indexOf('\\')
+  const hasCR = raw.includes('\r')
+  if (firstEscape === -1 && !hasCR) return raw
+  // Searching for whole runs helps on sparse escapes. Keep the character
+  // loop for short runs and physical CRs that need normalization.
+  const copyRuns = firstEscape >= 8 && !hasCR
   let cooked = ''
 
   for (let index = 0; index < raw.length; index++) {
@@ -31,7 +37,14 @@ export function cookTemplate(raw: string): string | null {
       continue
     }
     if (code !== CC_BACKSLASH) {
-      cooked += raw[index]
+      if (copyRuns) {
+        const end = raw.indexOf('\\', index)
+        if (end < 0) return cooked + raw.slice(index)
+        cooked += raw.slice(index, end)
+        index = end - 1
+      } else {
+        cooked += raw[index]
+      }
       continue
     }
 

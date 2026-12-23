@@ -34,6 +34,16 @@ import {
 
 const EMPTY_RULES: readonly JSLexerRule[] = []
 
+function literalSlice(source: string, start: number, end: number): string {
+  const text = source.slice(start, end)
+  // Cooked literals can now reuse their spelling. Joining two nonempty parts
+  // keeps a small value from pinning a large host document on V8.
+  if (source.length >= 64 * 1024 && text.length >= 2 && text.length * 16 < source.length) {
+    return [text[0], text.slice(1)].join('')
+  }
+  return text
+}
+
 export class JSLexer {
   private pos = 0
   private templateDepth = 0
@@ -154,7 +164,7 @@ export class JSLexer {
     while (this.pos < this.src.length) {
       const code = this.src.charCodeAt(this.pos++)
       if (code === quote) {
-        const value = this.src.slice(start, this.pos)
+        const value = literalSlice(this.src, start, this.pos)
         return this.makeToken('string', value, start, this.pos)
       }
 
@@ -244,7 +254,7 @@ export class JSLexer {
       }
 
       if (code === CC_BACKTICK) {
-        const raw = this.src.slice(quasiStart, this.pos)
+        const raw = literalSlice(this.src, quasiStart, this.pos)
         quasiRanges.push({ start: quasiStart, end: this.pos })
         this.pos++
         quasis.push({ raw, cooked: cookTemplate(raw) })
@@ -257,7 +267,7 @@ export class JSLexer {
       }
 
       if (code === CC_DOLLAR && this.src.charCodeAt(this.pos + 1) === CC_LEFT_BRACE) {
-        const raw = this.src.slice(quasiStart, this.pos)
+        const raw = literalSlice(this.src, quasiStart, this.pos)
         quasiRanges.push({ start: quasiStart, end: this.pos })
         quasis.push({ raw, cooked: cookTemplate(raw) })
         this.pos += 2
