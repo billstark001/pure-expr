@@ -1,0 +1,62 @@
+{
+  "name": "@pure-expr/zod",
+  "version": "0.1.0",
+  "description": "Compile restricted Zod expressions and validate data with pure-expr.",
+  "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/types/index.d.ts",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/billstark001/pure-expr.git",
+    "directory": "packages/zod"
+  },
+  "homepage": "https://github.com/billstark001/pure-expr/tree/main/packages/zod#readme",
+  "bugs": {
+    "url": "https://github.com/billstark001/pure-expr/issues"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js",
+      "default": "./dist/esm/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "docs",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "keywords": [
+    "zod",
+    "schema",
+    "validation",
+    "pure-expr",
+    "esm",
+    "cjs"
+  ],
+  "license": "MIT",
+  "scripts": {
+    "build": "pnpm run build:js && pnpm run build:types",
+    "build:js": "node ../../scripts/build.mjs",
+    "build:types": "tsc -p tsconfig.build.json",
+    "test": "vitest run --root ../.. --config vitest.config.ts packages/zod/tests",
+    "prepublishOnly": "pnpm -w run ci"
+  },
+  "dependencies": {
+    "pure-expr": "workspace:^",
+    "zod": "^4.6.7"
+  }
+}
