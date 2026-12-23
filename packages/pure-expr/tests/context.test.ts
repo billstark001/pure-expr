@@ -2,8 +2,8 @@ import { describe, expect, test } from 'vitest'
 
 import {
   allowAllCalls,
-  type ContextPolicy,
   compileExpression,
+  type ContextPolicy,
   createBindingStore,
   createEvaluationEnvironment,
   createEvaluator,

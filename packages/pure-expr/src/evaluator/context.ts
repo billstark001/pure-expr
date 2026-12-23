@@ -10,9 +10,9 @@ import {
   DEFAULT_CONTEXT_POLICY,
   DEFAULT_CONTEXT_WRITE_MODE,
   DEFAULT_OBJECT_LITERAL_MODE,
+  type EvalState,
   EVALUATION_ENVIRONMENT_BRAND,
   EVALUATION_SCOPE_BRAND,
-  type EvalState,
   type EvaluationEnvironment,
   type EvaluationEnvironmentInit,
   type EvaluationInput,
@@ -401,10 +401,7 @@ export function createRuntimeEnvironment(
   return { data, capabilities, variables, overlay, writes, transaction }
 }
 
-export function completeEvaluation(
-  value: unknown,
-  environment: RuntimeEnvironment,
-): unknown | EvaluationTransactionResult {
+export function completeEvaluation(value: unknown, environment: RuntimeEnvironment): unknown {
   if (environment.writes !== 'transaction') return value
   const transaction = environment.transaction!
   return {
@@ -417,7 +414,7 @@ export function completeEvaluation(
     },
     commit: () => transaction.commit(),
     rollback: () => transaction.rollback(),
-  }
+  } satisfies EvaluationTransactionResult
 }
 
 export function createRootScope(environment: RuntimeEnvironment): EvaluationScope {
@@ -432,7 +429,7 @@ export function createRootScope(environment: RuntimeEnvironment): EvaluationScop
 export function createChildScope(
   parent: EvaluationScope,
   names: readonly string[],
-  initialValue: unknown = undefined,
+  initialValue?: unknown,
 ): EvaluationScope {
   const locals = createNullPrototypeRecord()
   for (const name of names) locals[name] = initialValue

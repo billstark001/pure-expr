@@ -164,6 +164,7 @@ describe('public API', () => {
     expect(
       defaultCallPermissionPolicy({
         kind: 'call',
+        // oxlint-disable-next-line typescript/unbound-method -- Test original method identity.
         fn: String.prototype.normalize,
         thisValue: 'A\u030A',
         node: parseExpression('"A\\u030A".normalize("NFC")'),

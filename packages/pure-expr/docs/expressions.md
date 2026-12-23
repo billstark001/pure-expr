@@ -13,20 +13,20 @@ Hack pipes follow the [TC39 Hack-pipe](https://github.com/tc39/proposal-pipeline
 Arrow functions are limited to concise bodies. Block bodies, `function` syntax, and lexical-environment features such as `this`, `arguments`, `super`, and `new.target` are rejected.
 
 ```ts
-import { evaluate } from 'pure-expr';
+import { evaluate } from 'pure-expr'
 
-const double = (value: number) => value * 2;
-const format = (value: number) => `#${value}`;
+const double = (value: number) => value * 2
+const format = (value: number) => `#${value}`
 evaluate(
   '5 |> double(%) |> format(%)',
   { double, format },
   { isCallableAllowed: ({ fn }) => fn === double || fn === format },
-);
+)
 // '#10'
 
 evaluate('((value, suffix = "!") => `${value}${suffix}`)(name)', {
   name: 'Ada',
-});
+})
 // 'Ada!'
 ```
 
@@ -55,17 +55,17 @@ For custom pipelines, you can use `JSLexer`, `JSExpressionParser`, `JSEvaluator`
 `scanExpression(...)` reads one expression beginning at an absolute source offset and returns the AST together with its exact range, the first unconsumed offset, and why scanning stopped. The default `expression` profile follows the expression grammar. The `interpolation` profile additionally treats top-level commas, semicolons, postfix-looking `!`, and a dot without an immediately adjacent property name as host-text boundaries.
 
 ```ts
-import { scanExpression } from 'pure-expr';
+import { scanExpression } from 'pure-expr'
 
-const source = 'You are $user.name, welcome!';
+const source = 'You are $user.name, welcome!'
 const scanned = scanExpression(source, {
   start: source.indexOf('$'),
   profile: 'interpolation',
-});
+})
 
-source.slice(scanned.start, scanned.end); // '$user.name'
-scanned.next; // offset of ','
-scanned.stoppedBy; // 'boundary'
+source.slice(scanned.start, scanned.end) // '$user.name'
+scanned.next // offset of ','
+scanned.stoppedBy // 'boundary'
 ```
 
 Nested punctuation remains part of the expression, so `$format(first, last), ...` stops at the outer comma rather than the call-argument comma. The interpolation dot rule requires adjacency: `$user.name` continues through the dot, while `$job.` and `$user . name` stop before it.
@@ -73,7 +73,7 @@ Nested punctuation remains part of the expression, so `$format(first, last), ...
 By default, an unfinished continuation such as `value +`, `object.`, or `fn(` raises `JSIncompleteParseError`. Pass `incomplete: 'rollback'` to return the most recent complete top-level expression instead:
 
 ```ts
-const scanned = scanExpression('value +', { incomplete: 'rollback' });
+const scanned = scanExpression('value +', { incomplete: 'rollback' })
 // expression: Identifier('value')
 // stoppedBy: 'incomplete'
 // next: offset of '+'
@@ -93,15 +93,11 @@ Scanner-only options are:
 Binding patterns use the same identifiers, destructuring grammar, default-value expression parser, locations, and resource budgets as arrow parameters:
 
 ```ts
-import {
-  parseBindingPattern,
-  parseIterationClause,
-  scanBindingPattern,
-} from 'pure-expr';
+import { parseBindingPattern, parseIterationClause, scanBindingPattern } from 'pure-expr'
 
-parseBindingPattern('{ id: local, values: [first, ...rest] }');
+parseBindingPattern('{ id: local, values: [first, ...rest] }')
 
-const clause = parseIterationClause('[item, index] of entries.filter(active)');
+const clause = parseIterationClause('[item, index] of entries.filter(active)')
 // clause.binding: ArrayPattern
 // clause.iterable: CallExpression
 ```
@@ -135,19 +131,20 @@ Evaluation-specific options are covered in [Evaluation and safety](evaluation-an
 `tokenizeExpression(source)` is the simple high-level entry point. Use `JSLexer` when you need exact source spellings, a restricted number syntax, or custom tokens:
 
 ```ts
-import { JSLexer, type JSLexerRule } from 'pure-expr';
+import { JSLexer, type JSLexerRule } from 'pure-expr'
 
-const wordOperators: readonly JSLexerRule[] = [{
-  match: (source, position) =>
-    source.startsWith('and', position) &&
-    !/[a-zA-Z0-9_$]/.test(source[position + 3] ?? ''),
-  advance: (_source, position) => ({
-    kind: 'op',
-    value: '&&',
-    start: position,
-    end: position + 3,
-  }),
-}];
+const wordOperators: readonly JSLexerRule[] = [
+  {
+    match: (source, position) =>
+      source.startsWith('and', position) && !/[a-zA-Z0-9_$]/.test(source[position + 3] ?? ''),
+    advance: (_source, position) => ({
+      kind: 'op',
+      value: '&&',
+      start: position,
+      end: position + 3,
+    }),
+  },
+]
 
 const tokens = new JSLexer('enabled and visible', {
   raw: true,
@@ -157,9 +154,9 @@ const tokens = new JSLexer('enabled and visible', {
     separators: true,
   },
   rules: wordOperators,
-}).tokenize();
+}).tokenize()
 
-tokens.map(({ value, raw }) => ({ value, raw }));
+tokens.map(({ value, raw }) => ({ value, raw }))
 // [
 //   { value: 'enabled', raw: 'enabled' },
 //   { value: '&&', raw: 'and' },
@@ -170,11 +167,11 @@ tokens.map(({ value, raw }) => ({ value, raw }));
 `JSLexer` also supports incremental reads and absolute starting offsets. `nextToken()` returns one token while preserving the same previous-token context used by `tokenize()`; a later `tokenize()` call returns the remaining tokens.
 
 ```ts
-const source = 'prefix value + 1';
-const lexer = new JSLexer(source, { start: source.indexOf('value') });
+const source = 'prefix value + 1'
+const lexer = new JSLexer(source, { start: source.indexOf('value') })
 
-lexer.nextToken(); // identifier `value` with absolute offsets
-lexer.tokenize(); // `+`, `1`
+lexer.nextToken() // identifier `value` with absolute offsets
+lexer.tokenize() // `+`, `1`
 ```
 
 Each `JSToken` always has `kind`, `value`, `start`, and `end`. The optional `raw` field is omitted by default; enable `{ raw: true }` when a custom rule rewrites `value` or tooling needs the original text. Template tokens additionally expose cooked/raw quasis and the token streams for embedded expressions through `tmpl`.

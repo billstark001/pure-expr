@@ -11,7 +11,7 @@ By default, only a conservative set of standard-library calls is allowed. Custom
 For compatibility with the pre-hardening callable behavior, pass `allowAllCalls` as the policy:
 
 ```ts
-import { allowAllCalls, evaluate } from 'pure-expr';
+import { allowAllCalls, evaluate } from 'pure-expr'
 
 evaluate(
   'format(name)',
@@ -20,7 +20,7 @@ evaluate(
     format: (value: string) => value.toUpperCase(),
   },
   { isCallableAllowed: allowAllCalls },
-);
+)
 ```
 
 ## Evaluation Options
@@ -40,11 +40,11 @@ Parser switches and AST budgets are listed in [Expressions](expressions.md#parse
 
 `contextPolicy` is applied afresh on every evaluation:
 
-| Isolation | What the evaluator reads | Valid freeze modes |
-| --- | --- | --- |
-| `reference` | The caller's object directly | `none` |
-| `shallow-snapshot` | A null-prototype copy of own enumerable root bindings | `none`, `shallow` |
-| `deep-snapshot` | A recursive copy of a plain-object/array data graph | `none`, `shallow`, `deep` |
+| Isolation          | What the evaluator reads                              | Valid freeze modes        |
+| ------------------ | ----------------------------------------------------- | ------------------------- |
+| `reference`        | The caller's object directly                          | `none`                    |
+| `shallow-snapshot` | A null-prototype copy of own enumerable root bindings | `none`, `shallow`         |
+| `deep-snapshot`    | A recursive copy of a plain-object/array data graph   | `none`, `shallow`, `deep` |
 
 Freezing applies only to evaluator-owned snapshots; caller-owned objects are never frozen. Deep snapshots reject accessors, circular references, and non-plain nested objects. `contextPolicy.input` defaults to `plain-only`; use `own-properties` for class-like objects whose own bindings should be visible, or `allow` when function objects are also valid roots.
 
@@ -55,40 +55,36 @@ A compiled expression obtains its context on every call and does not retain an e
 Use `createEvaluationEnvironment` when data, host capabilities, and mutable variables need different policies:
 
 ```ts
-import {
-  createBindingStore,
-  createEvaluationEnvironment,
-  evaluate,
-} from 'pure-expr';
+import { createBindingStore, createEvaluationEnvironment, evaluate } from 'pure-expr'
 
-const storyVariables = { score: 1 };
+const storyVariables = { score: 1 }
 const environment = createEvaluationEnvironment({
   data: { page: { title: 'Example' } },
   dataPolicy: { isolation: 'deep-snapshot', freeze: 'deep' },
   capabilities: { format: (value: unknown) => String(value) },
   variables: createBindingStore(storyVariables),
-});
+})
 
-evaluate('score += 2', environment, { writes: 'commit' });
+evaluate('score += 2', environment, { writes: 'commit' })
 ```
 
 Lookup order is lexical locals, the current evaluation's overlay, variables, data, then capabilities. Data follows `dataPolicy` or the evaluator's `contextPolicy`; capabilities default to referenced host objects. Variables are explicit live state and are not snapshotted or frozen.
 
-| Write mode | Behavior |
-| --- | --- |
-| `deny` | Default; context assignment is rejected |
-| `overlay` | Writes remain local to the current evaluation |
-| `commit` | Writes immediately update the variable store |
+| Write mode    | Behavior                                                     |
+| ------------- | ------------------------------------------------------------ |
+| `deny`        | Default; context assignment is rejected                      |
+| `overlay`     | Writes remain local to the current evaluation                |
+| `commit`      | Writes immediately update the variable store                 |
 | `transaction` | Writes are staged until the returned controller is committed |
 
 ```ts
 const pending = evaluate('score += 2', environment, {
   writes: 'transaction',
-});
+})
 
-pending.value; // 3
-pending.changes; // ReadonlyMap { 'score' => 3 }
-pending.commit(); // storyVariables.score is now 3
+pending.value // 3
+pending.changes // ReadonlyMap { 'score' => 3 }
+pending.commit() // storyVariables.score is now 3
 ```
 
 Transaction commits restore earlier writes if a later `BindingStore.set` fails. Custom stores that can apply a batch atomically should implement the optional `applyChanges(changes)` method; `createBindingStore` provides it automatically.

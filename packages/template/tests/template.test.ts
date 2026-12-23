@@ -1,5 +1,6 @@
 import { allowAllCalls, createBindingStore, createEvaluationEnvironment } from 'pure-expr'
 import { describe, expect, test } from 'vitest'
+
 import { compileTemplate, parseTemplate, renderTemplate } from '../src/index.js'
 
 // #region Template parser coverage

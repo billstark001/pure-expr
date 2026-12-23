@@ -52,37 +52,32 @@ export interface AwaitExpression extends Omit<PublicAwaitExpression, 'argument'>
 }
 
 export interface BinaryExpression
-  extends Omit<PublicBinaryExpression, 'left' | 'right'>,
-    SourceOffsets {
+  extends Omit<PublicBinaryExpression, 'left' | 'right'>, SourceOffsets {
   left: ExpressionNode
   right: ExpressionNode
 }
 
 export interface LogicalExpression
-  extends Omit<PublicLogicalExpression, 'left' | 'right'>,
-    SourceOffsets {
+  extends Omit<PublicLogicalExpression, 'left' | 'right'>, SourceOffsets {
   left: ExpressionNode
   right: ExpressionNode
 }
 
 export interface ConditionalExpression
-  extends Omit<PublicConditionalExpression, 'test' | 'consequent' | 'alternate'>,
-    SourceOffsets {
+  extends Omit<PublicConditionalExpression, 'test' | 'consequent' | 'alternate'>, SourceOffsets {
   test: ExpressionNode
   consequent: ExpressionNode
   alternate: ExpressionNode
 }
 
 export interface MemberExpression
-  extends Omit<PublicMemberExpression, 'object' | 'property'>,
-    SourceOffsets {
+  extends Omit<PublicMemberExpression, 'object' | 'property'>, SourceOffsets {
   object: ExpressionNode
   property: ExpressionNode
 }
 
 export interface CallExpression
-  extends Omit<PublicCallExpression, 'callee' | 'arguments'>,
-    SourceOffsets {
+  extends Omit<PublicCallExpression, 'callee' | 'arguments'>, SourceOffsets {
   callee: ExpressionNode
   arguments: Array<ExpressionNode | SpreadElement>
 }
@@ -101,8 +96,7 @@ export interface Property extends Omit<PublicProperty, 'key' | 'value'>, SourceO
 }
 
 export interface ObjectExpression
-  extends Omit<PublicObjectExpression, 'properties'>,
-    SourceOffsets {
+  extends Omit<PublicObjectExpression, 'properties'>, SourceOffsets {
   properties: Array<Property | SpreadElement>
 }
 
@@ -111,37 +105,32 @@ export interface SpreadElement extends Omit<PublicSpreadElement, 'argument'>, So
 }
 
 export interface SequenceExpression
-  extends Omit<PublicSequenceExpression, 'expressions'>,
-    SourceOffsets {
+  extends Omit<PublicSequenceExpression, 'expressions'>, SourceOffsets {
   expressions: ExpressionNode[]
 }
 
 export interface TemplateElement extends PublicTemplateElement, SourceOffsets {}
 
 export interface TemplateLiteral
-  extends Omit<PublicTemplateLiteral, 'quasis' | 'expressions'>,
-    SourceOffsets {
+  extends Omit<PublicTemplateLiteral, 'quasis' | 'expressions'>, SourceOffsets {
   quasis: TemplateElement[]
   expressions: ExpressionNode[]
 }
 
 export interface TaggedTemplateExpression
-  extends Omit<PublicTaggedTemplateExpression, 'tag' | 'quasi'>,
-    SourceOffsets {
+  extends Omit<PublicTaggedTemplateExpression, 'tag' | 'quasi'>, SourceOffsets {
   tag: ExpressionNode
   quasi: TemplateLiteral
 }
 
 export interface AssignmentPattern
-  extends Omit<PublicAssignmentPattern, 'left' | 'right'>,
-    SourceOffsets {
+  extends Omit<PublicAssignmentPattern, 'left' | 'right'>, SourceOffsets {
   left: BindingPattern
   right: ExpressionNode
 }
 
 export interface AssignmentExpression
-  extends Omit<PublicAssignmentExpression, 'left' | 'right'>,
-    SourceOffsets {
+  extends Omit<PublicAssignmentExpression, 'left' | 'right'>, SourceOffsets {
   left: AssignmentTarget
   right: ExpressionNode
 }
@@ -155,8 +144,7 @@ export interface ArrayPattern extends Omit<PublicArrayPattern, 'elements'>, Sour
 }
 
 export interface AssignmentProperty
-  extends Omit<PublicAssignmentProperty, 'key' | 'value'>,
-    SourceOffsets {
+  extends Omit<PublicAssignmentProperty, 'key' | 'value'>, SourceOffsets {
   key: ExpressionNode
   value: BindingPattern
 }
@@ -175,15 +163,13 @@ export type BindingPattern =
 export type AssignmentTarget = Identifier | MemberExpression
 
 export interface ArrowFunctionExpression
-  extends Omit<PublicArrowFunctionExpression, 'params' | 'body'>,
-    SourceOffsets {
+  extends Omit<PublicArrowFunctionExpression, 'params' | 'body'>, SourceOffsets {
   params: BindingPattern[]
   body: ExpressionNode
 }
 
 export interface PipelineExpression
-  extends Omit<PublicPipelineExpression, 'left' | 'right'>,
-    SourceOffsets {
+  extends Omit<PublicPipelineExpression, 'left' | 'right'>, SourceOffsets {
   left: ExpressionNode
   right: ExpressionNode
 }

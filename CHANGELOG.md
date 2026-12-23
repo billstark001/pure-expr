@@ -14,11 +14,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 The following imports still work and emit a deprecation warning when loaded. Only the module path needs to change.
 
-| Deprecated path | Replacement |
-| --- | --- |
-| `pure-expr/expr` | `pure-expr` |
+| Deprecated path                  | Replacement                 |
+| -------------------------------- | --------------------------- |
+| `pure-expr/expr`                 | `pure-expr`                 |
 | `pure-expr/expr/call-permission` | `pure-expr/call-permission` |
-| `pure-expr/expr/embedded` | `pure-expr/embedded` |
+| `pure-expr/expr/embedded`        | `pure-expr/embedded`        |
 
 ## 0.4.0 - 2026-09-19
 

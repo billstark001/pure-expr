@@ -17,7 +17,7 @@ const EXPR_CASES = [
     context: { a: 3, b: 5, c: 8, d: 144, e: 3, f: 29, g: 7, h: 4, i: 5 },
     iterations: 120_000,
     expected: 3.6,
-    baseline(context) {
+    baseline: (context) => {
       const { a, b, c, d, e, f, g, h, i } = context
       return ((a + b * c - d / e) ** 2 + (f % g) - (h << 1)) / i
     },
@@ -42,7 +42,7 @@ const EXPR_CASES = [
     },
     iterations: 120_000,
     expected: 60,
-    baseline(context) {
+    baseline: (context) => {
       return (
         context.user.profile.metrics.primary.current +
         context.user.profile.metrics.secondary.current +
@@ -64,7 +64,7 @@ const EXPR_CASES = [
     },
     iterations: 100_000,
     expected: 60,
-    baseline(context) {
+    baseline: (context) => {
       return (
         context.user.profile.primary.value +
         context.user.profile.secondary.value +
@@ -84,7 +84,7 @@ const EXPR_CASES = [
     },
     iterations: 100_000,
     expected: 51,
-    baseline(context) {
+    baseline: (context) => {
       return (
         context.user?.profile.metrics?.primary.current +
         context.account?.plan.name.length +
@@ -108,7 +108,7 @@ const EXPR_CASES = [
     },
     iterations: 100_000,
     expected: 43,
-    baseline(context) {
+    baseline: (context) => {
       const { a, b, c, d, double, scale, sum, lookup, math } = context
       return sum(double(a), scale(b), math.max(c, d), lookup('key'))
     },
@@ -126,7 +126,7 @@ const EXPR_CASES = [
     },
     iterations: 90_000,
     expected: 'user:Ada|count:12|total:19.50|first:starter',
-    baseline(context) {
+    baseline: (context) => {
       const { user, stats, total, items, format } = context
       return `user:${user.name}|count:${stats.count}|total:${format(total)}|first:${items[0]?.label ?? 'none'}`
     },
@@ -137,7 +137,7 @@ const EXPR_CASES = [
     context: { count: 41 },
     iterations: 300_000,
     expected: 42,
-    baseline(context) {
+    baseline: (context) => {
       return context.count + 1
     },
   },
@@ -152,7 +152,7 @@ const EXPR_CASES = [
     },
     iterations: 90_000,
     expected: 'ADA!',
-    baseline(context) {
+    baseline: (context) => {
       const { marker, trim, upper, suffix } = context
       return suffix(upper(trim('  ada  ')), marker)
     },
@@ -170,7 +170,7 @@ const EXPR_CASES = [
     },
     iterations: 80_000,
     expected: 13,
-    baseline(context) {
+    baseline: (context) => {
       const { input, bonus, prefix, suffix, double, wrap } = context
       return double(input + bonus) + wrap(input, prefix, suffix).length
     },
@@ -186,7 +186,7 @@ const ARROW_BACKEND_CASES = [
     callIterations: 500_000,
     invokeArgs: [2],
     expected: 5,
-    baselineFactory(context) {
+    baselineFactory: (context) => {
       const { bonus } = context
       return (value) => value + bonus
     },
@@ -200,7 +200,7 @@ const ARROW_BACKEND_CASES = [
     callIterations: 360_000,
     invokeArgs: [2],
     expected: 5,
-    baselineFactory(context) {
+    baselineFactory: (context) => {
       const { bonus } = context
       return (value) => value + bonus
     },
@@ -214,7 +214,7 @@ const ARROW_BACKEND_CASES = [
     callIterations: 340_000,
     invokeArgs: [2],
     expected: 5,
-    baselineFactory(context) {
+    baselineFactory: (context) => {
       const { step } = context
       return (value) => value + step
     },
@@ -227,7 +227,7 @@ const ARROW_BACKEND_CASES = [
     callIterations: 280_000,
     invokeArgs: [{ value: 1 }, 'x', 'y'],
     expected: 9,
-    baselineFactory(context) {
+    baselineFactory: (context) => {
       const { bias, extra } = context
       return ({ value, step = bias }, ...rest) => value + step + rest.length + extra
     },
@@ -240,7 +240,7 @@ const ARROW_BACKEND_CASES = [
     callIterations: 360_000,
     invokeArgs: [],
     expected: 7,
-    baselineFactory(context) {
+    baselineFactory: (context) => {
       const { bonus } = context
       return () => 2 + bonus
     },

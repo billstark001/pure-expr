@@ -13,16 +13,16 @@ The package depends on `pure-expr`. If you previously imported template helpers 
 ## Basic Usage
 
 ```ts
-import { compileTemplate, renderTemplate } from '@pure-expr/template';
+import { compileTemplate, renderTemplate } from '@pure-expr/template'
 
 const result = renderTemplate('Hello {{ user.name }}!', {
   user: { name: 'Grace' },
-});
+})
 // { output: 'Hello Grace!', errors: [] }
 
-const greeting = compileTemplate('Hi {{ name }}!');
-greeting.render({ name: 'Ada' }); // { output: 'Hi Ada!', errors: [] }
-greeting.render({ name: 'Linus' }); // { output: 'Hi Linus!', errors: [] }
+const greeting = compileTemplate('Hi {{ name }}!')
+greeting.render({ name: 'Ada' }) // { output: 'Hi Ada!', errors: [] }
+greeting.render({ name: 'Linus' }) // { output: 'Hi Linus!', errors: [] }
 ```
 
 Check `errors` before using the output. Rendering can return partial text if a placeholder fails. Expressions are read-only by default, and function calls require permission.

@@ -21,23 +21,23 @@ The package ships ESM and CommonJS entrypoints and targets modern runtimes.
 Use `evaluate` for a single expression.
 
 ```ts
-import { evaluate } from 'pure-expr';
+import { evaluate } from 'pure-expr'
 
 const total = evaluate('price * quantity', {
   price: 12,
   quantity: 3,
-});
+})
 // 36
 ```
 
 Use `compile` to evaluate the same expression with different inputs.
 
 ```ts
-import { compile } from 'pure-expr';
+import { compile } from 'pure-expr'
 
-const greeting = compile('`Hello ${user.name}!`');
+const greeting = compile('`Hello ${user.name}!`')
 
-greeting.evaluate({ user: { name: 'Ada' } });
+greeting.evaluate({ user: { name: 'Ada' } })
 // 'Hello Ada!'
 ```
 

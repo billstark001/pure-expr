@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+
 import { compileExpression, evaluate, parseExpression } from '../src/index.js'
 import {
   ASSIGNMENT_OPERATOR_INFO,

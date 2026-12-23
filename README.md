@@ -2,10 +2,10 @@
 
 This pnpm workspace contains two TypeScript packages. Both ship ESM, CommonJS, and type declarations.
 
-| Package | Purpose | Guides |
-| --- | --- | --- |
-| [`pure-expr`](packages/pure-expr/README.md) | Parse, compile, and evaluate JavaScript-like expressions in a controlled context. | [Expressions](packages/pure-expr/docs/expressions.md) · [Evaluation and safety](packages/pure-expr/docs/evaluation-and-safety.md) |
-| [`@pure-expr/template`](packages/template/README.md) | Render text templates with brace or dollar interpolation. | [Templates](packages/template/docs/templates.md) |
+| Package                                              | Purpose                                                                           | Guides                                                                                                                            |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| [`pure-expr`](packages/pure-expr/README.md)          | Parse, compile, and evaluate JavaScript-like expressions in a controlled context. | [Expressions](packages/pure-expr/docs/expressions.md) · [Evaluation and safety](packages/pure-expr/docs/evaluation-and-safety.md) |
+| [`@pure-expr/template`](packages/template/README.md) | Render text templates with brace or dollar interpolation.                         | [Templates](packages/template/docs/templates.md)                                                                                  |
 
 ## Quick Start
 
@@ -16,12 +16,12 @@ pnpm add pure-expr @pure-expr/template
 ```
 
 ```ts
-import { evaluate } from 'pure-expr';
-import { renderTemplate } from '@pure-expr/template';
+import { renderTemplate } from '@pure-expr/template'
+import { evaluate } from 'pure-expr'
 
-const order = { price: 12, quantity: 3 };
-evaluate('price * quantity', order); // 36
-renderTemplate('Total: {{ price * quantity }}', order);
+const order = { price: 12, quantity: 3 }
+evaluate('price * quantity', order) // 36
+renderTemplate('Total: {{ price * quantity }}', order)
 // { output: 'Total: 36', errors: [] }
 ```
 

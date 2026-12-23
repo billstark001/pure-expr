@@ -17,9 +17,9 @@ import {
 } from '../operators.js'
 import {
   isArrowFunctionStart as detectArrowFunctionStart,
-  type ParserBindingDelegate,
   parseArrowFunction as parseArrowFunctionWithBindings,
   parseBindingPattern as parseBindingPatternWithDelegate,
+  type ParserBindingDelegate,
 } from './bindings.js'
 import {
   type CollectionParserDelegate,

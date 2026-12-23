@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { cookTemplate, JSLexError, JSLexer } from '../src/lexer/index.js'
+
+import { cookTemplate, JSLexer, JSLexError } from '../src/lexer/index.js'
 import { LEXICAL_PUNCTUATORS } from '../src/operators.js'
 
 function compact(source: string) {

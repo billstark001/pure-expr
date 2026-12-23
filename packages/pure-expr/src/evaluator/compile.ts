@@ -52,15 +52,15 @@ import {
 } from './types.js'
 
 export interface CompileRuntimeOptions {
-  evalArrowFunction(node: ArrowFunctionExpression, state: EvalState): unknown
+  evalArrowFunction: (node: ArrowFunctionExpression, state: EvalState) => unknown
   compileIdentifier?: (node: Identifier) => CompiledNodeEvaluator
   resolveIdentifier?: (node: Identifier, state: EvalState) => unknown
   trackSteps?: boolean
 }
 
 export interface CompileRuntime {
-  compileNode(node: ExpressionNode): CompiledNodeEvaluator
-  getCompiledArrowRuntime(node: ArrowFunctionExpression): CompiledArrowRuntime
+  compileNode: (node: ExpressionNode) => CompiledNodeEvaluator
+  getCompiledArrowRuntime: (node: ArrowFunctionExpression) => CompiledArrowRuntime
 }
 
 const CHAIN_SHORT_CIRCUIT = Symbol('pure-expr.compiled-chain-short-circuit')
@@ -312,6 +312,7 @@ export function createCompileRuntime(options: CompileRuntimeOptions): CompileRun
             throw new JSEvalError('Template tag must be a function', node)
           const callable = tag as JSCallable
           ensureCallAllowed('tagged-template', callable, thisValue, node, state)
+          // oxlint-disable-next-line unicorn/no-new-array -- Preallocate the tag arguments.
           const args = new Array<unknown>(expressions.length + 1)
           args[0] = getTaggedTemplateObject(
             node.quasi,

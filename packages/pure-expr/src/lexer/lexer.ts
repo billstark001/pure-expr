@@ -24,8 +24,8 @@ import { scanOperatorLength } from './operators.js'
 import { cookTemplate } from './template.js'
 import { skipTrivia } from './trivia.js'
 import {
-  JSLexError,
   type JSLexerOptions,
+  JSLexError,
   type JSLexerRule,
   type JSToken,
   type JSTokenKind,

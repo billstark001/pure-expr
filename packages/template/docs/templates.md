@@ -7,20 +7,16 @@ Invalid embedded syntax still uses the next matching raw brace run as a recovery
 ## Parsing, Rendering, and Compilation
 
 ```ts
-import {
-  compileTemplate,
-  parseTemplate,
-  renderTemplate,
-} from '@pure-expr/template';
+import { compileTemplate, parseTemplate, renderTemplate } from '@pure-expr/template'
 
-const parsed = parseTemplate('Hi {{ user.name }}');
+const parsed = parseTemplate('Hi {{ user.name }}')
 
 const rendered = renderTemplate('Hi {{ user.name }}', {
   user: { name: 'Ada' },
-});
+})
 
-const compiled = compileTemplate('Hi {{ user.name }}');
-compiled.render({ user: { name: 'Linus' } });
+const compiled = compileTemplate('Hi {{ user.name }}')
+compiled.render({ user: { name: 'Linus' } })
 ```
 
 Use `compileTemplate(...)` when the same template will be rendered repeatedly. Compilation reuses the tokens collected by the boundary scan and compiles the AST directly instead of parsing valid placeholders twice.
@@ -36,7 +32,7 @@ renderTemplate(
   'Hi $user.name! Total: {{ $price * $quantity }}; $$5 is literal.',
   { $user: { name: 'Ada' }, $price: 12, $quantity: 3 },
   { syntax: 'both' },
-);
+)
 ```
 
 Dollar interpolation is opt-in, so the default `braces` syntax preserves literal dollar-prefixed text.

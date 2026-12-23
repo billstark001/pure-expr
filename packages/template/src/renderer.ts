@@ -13,6 +13,7 @@ import {
   validateSourceLength,
   validateSyntaxBudget,
 } from 'pure-expr/embedded'
+
 import {
   type ScannedTemplateExpressionSegment,
   type ScannedTemplateSegment,
@@ -81,6 +82,7 @@ function classifyError(error: unknown): TemplateRenderError['kind'] {
 function toStringValue(value: unknown): string {
   if (value === null || value === undefined) return ''
   if (typeof value === 'string') return value
+  // oxlint-disable-next-line typescript/no-base-to-string -- Preserve JS object coercion.
   return String(value)
 }
 
@@ -202,9 +204,8 @@ export function compileTemplate(
   }
   const parsed = scanTemplateSource(source, options)
   const compiledSegments = buildCompiledTemplateSegments(source, parsed.segments, options)
-  const publicSegments = parsed.segments.map(
-    (segment): TemplateSegment =>
-      segment.type === 'text' ? segment : toPublicExpressionSegment(segment),
+  const publicSegments = parsed.segments.map((segment): TemplateSegment =>
+    segment.type === 'text' ? segment : toPublicExpressionSegment(segment),
   )
   const defaultFormat = options.format ?? 'text'
   const defaultStrict = options.strict ?? false

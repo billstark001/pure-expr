@@ -446,19 +446,13 @@ function evalChain(node: ChainExpression, state: EvalState): unknown {
   return value === CHAIN_SHORT_CIRCUIT ? undefined : value
 }
 
-function evalChainChild(
-  node: ExpressionNode,
-  state: EvalState,
-): unknown | typeof CHAIN_SHORT_CIRCUIT {
+function evalChainChild(node: ExpressionNode, state: EvalState): unknown {
   return node.type === 'MemberExpression' || node.type === 'CallExpression'
     ? evalChainElement(node, state)
     : evalNode(node, state)
 }
 
-function evalChainElement(
-  node: MemberExpression | CallExpression,
-  state: EvalState,
-): unknown | typeof CHAIN_SHORT_CIRCUIT {
+function evalChainElement(node: MemberExpression | CallExpression, state: EvalState): unknown {
   consumeStep(state, node)
 
   if (node.type === 'MemberExpression') {
@@ -604,6 +598,7 @@ function evalTaggedTemplate(node: TaggedTemplateExpression, state: EvalState): u
     node.quasi,
     state.opts.taggedTemplateArrayMode ?? 'spec',
   )
+  // oxlint-disable-next-line unicorn/no-new-array -- Preallocate the tag arguments.
   const args = new Array<unknown>(node.quasi.expressions.length + 1)
   args[0] = templateObject
   for (let index = 0; index < node.quasi.expressions.length; index += 1) {

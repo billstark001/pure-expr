@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { JSEvaluator, JSExpressionParser, JSLexer, type JSLexerRule } from '../src/index.js'
 
 const rewriteRules: readonly JSLexerRule[] = [
@@ -46,17 +47,14 @@ describe('rule registry', () => {
   })
 
   it('supports arrow functions and binds keyword functions to the lexer at call time', () => {
-    let matchThis: JSLexer | undefined
-    let advanceThis: JSLexer | undefined
-
     const rules: readonly JSLexerRule[] = [
       {
         match: function (src, pos) {
-          matchThis = this
+          expect(this).toBe(lexer)
           return src.startsWith('word', pos)
         },
         advance: function (_src, pos) {
-          advanceThis = this
+          expect(this).toBe(lexer)
           expect(this.position).toBe(pos)
           return { kind: 'identifier', value: 'mapped', start: pos, end: pos + 4 }
         },
@@ -65,8 +63,6 @@ describe('rule registry', () => {
 
     const lexer = new JSLexer('word', { rules })
     expect(lexer.tokenize()[0].value).toBe('mapped')
-    expect(matchThis).toBe(lexer)
-    expect(advanceThis).toBe(lexer)
   })
 
   it('uses rewritten operator values for following regex context', () => {

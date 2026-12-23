@@ -27,6 +27,7 @@ import type {
   UnaryExpression as ESTreeUnaryExpression,
   UpdateExpression as ESTreeUpdateExpression,
 } from 'estree'
+
 import type { SupportedUnaryOperator } from './operators.js'
 
 /** Any standard ESTree node (including its optional `loc` and `range` fields). */
@@ -65,8 +66,10 @@ export interface LogicalExpression extends Omit<ESTreeLogicalExpression, 'left' 
   right: ExpressionNode
 }
 
-export interface ConditionalExpression
-  extends Omit<ESTreeConditionalExpression, 'test' | 'consequent' | 'alternate'> {
+export interface ConditionalExpression extends Omit<
+  ESTreeConditionalExpression,
+  'test' | 'consequent' | 'alternate'
+> {
   test: ExpressionNode
   consequent: ExpressionNode
   alternate: ExpressionNode
@@ -118,8 +121,10 @@ export interface TemplateLiteral extends Omit<ESTreeTemplateLiteral, 'quasis' | 
   expressions: ExpressionNode[]
 }
 
-export interface TaggedTemplateExpression
-  extends Omit<ESTreeTaggedTemplateExpression, 'tag' | 'quasi'> {
+export interface TaggedTemplateExpression extends Omit<
+  ESTreeTaggedTemplateExpression,
+  'tag' | 'quasi'
+> {
   tag: ExpressionNode
   quasi: TemplateLiteral
 }
@@ -142,8 +147,10 @@ export interface ArrayPattern extends Omit<ESTreeArrayPattern, 'elements'> {
   elements: Array<BindingPattern | null>
 }
 
-export interface AssignmentProperty
-  extends Omit<ESTreeAssignmentProperty, 'key' | 'value' | 'kind' | 'method'> {
+export interface AssignmentProperty extends Omit<
+  ESTreeAssignmentProperty,
+  'key' | 'value' | 'kind' | 'method'
+> {
   key: ExpressionNode
   value: BindingPattern
   kind: 'init'
@@ -161,8 +168,10 @@ export type BindingPattern =
   | ArrayPattern
   | ObjectPattern
 
-export interface ArrowFunctionExpression
-  extends Omit<ESTreeArrowFunctionExpression, 'params' | 'body'> {
+export interface ArrowFunctionExpression extends Omit<
+  ESTreeArrowFunctionExpression,
+  'params' | 'body'
+> {
   params: BindingPattern[]
   body: ExpressionNode
   expression: true

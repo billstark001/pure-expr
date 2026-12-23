@@ -335,10 +335,10 @@ export function applyBinaryOperator(
     case '>>>':
       return (left as any) >>> (right as any)
     case '==':
-      // biome-ignore lint/suspicious/noDoubleEquals: The evaluator intentionally preserves JS loose equality semantics.
+      // oxlint-disable-next-line eqeqeq -- Evaluate JavaScript's loose equality operator.
       return left == right
     case '!=':
-      // biome-ignore lint/suspicious/noDoubleEquals: The evaluator intentionally preserves JS loose inequality semantics.
+      // oxlint-disable-next-line eqeqeq -- Evaluate JavaScript's loose inequality operator.
       return left != right
     case '===':
       return left === right

@@ -85,6 +85,7 @@ const SAFE_NUMBER_STATIC_FUNCTIONS = compactFunctionSet([
   Number.parseInt,
 ])
 
+/* oxlint-disable typescript/unbound-method -- The policy compares prototype methods by identity. */
 const SAFE_STRING_METHODS = compactFunctionSet([
   String.prototype.at,
   String.prototype.charAt,
@@ -142,6 +143,7 @@ const SAFE_BIGINT_METHODS = compactFunctionSet([
   BigInt.prototype.toString,
   BigInt.prototype.valueOf,
 ])
+/* oxlint-enable typescript/unbound-method */
 
 // #endregion
 
