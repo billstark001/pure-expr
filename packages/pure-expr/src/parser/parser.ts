@@ -77,7 +77,7 @@ export interface JSBindingPrefixResult {
 
 /** Pratt-style parser that converts tokens into expression AST nodes. */
 export class JSExpressionParser {
-  private pos = 0
+  protected pos = 0
   private budget: ParseBudget
   private rolledBack = false
   private parenthesizedNodes = new WeakSet<ExpressionNode>()

@@ -6,7 +6,7 @@ import type { BindingPattern, ExpressionNode } from './node-types.js'
 import { validateSourceLength } from './parser/budget.js'
 import { JSParseError, type JSParserOptions } from './parser/errors.js'
 import { JSExpressionParser } from './parser/parser.js'
-import { collectScanTokens, type JSScanOptions, type JSScanStopReason } from './parser/scanner.js'
+import { type JSScanOptions, type JSScanStopReason, scanPrefix } from './parser/scanner.js'
 
 export { defaultCallPermissionPolicy } from './call-permission.js'
 export { createBindingStore, createEvaluationEnvironment } from './evaluator/context.js'
@@ -161,14 +161,13 @@ export function parseBindingPattern(source: string, options: JSParserOptions = {
 
 /** Scan one expression prefix from a larger host-language source string. */
 export function scanExpression(source: string, options: JSScanOptions = {}): ExpressionScanResult {
-  const collected = collectScanTokens(source, options)
-  const parsed = new JSExpressionParser(collected.tokens, options, source).parsePrefix(
-    options.incomplete ?? 'error',
+  const { collected, parsed, start } = scanPrefix(source, options, (parser, incomplete) =>
+    parser.parsePrefix(incomplete),
   )
   const next = parsed.nextToken?.start ?? collected.boundaryOffset
   return {
     expression: parsed.expression,
-    start: collected.tokens[0]?.start ?? options.start ?? 0,
+    start,
     end: parsed.end,
     next,
     stoppedBy: parsed.rolledBack
@@ -186,14 +185,13 @@ export function scanBindingPattern(
   source: string,
   options: JSScanOptions = {},
 ): BindingPatternScanResult {
-  const collected = collectScanTokens(source, options)
-  const parsed = new JSExpressionParser(collected.tokens, options, source).parseBindingPrefix(
-    options.incomplete ?? 'error',
+  const { collected, parsed, start } = scanPrefix(source, options, (parser, incomplete) =>
+    parser.parseBindingPrefix(incomplete),
   )
   const next = parsed.nextToken?.start ?? collected.boundaryOffset
   return {
     pattern: parsed.pattern,
-    start: collected.tokens[0]?.start ?? options.start ?? 0,
+    start,
     end: parsed.end,
     next,
     stoppedBy: parsed.rolledBack

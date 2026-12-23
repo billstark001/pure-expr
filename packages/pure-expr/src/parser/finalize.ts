@@ -4,6 +4,7 @@ import type {
 } from '../node-types.js'
 import type { JSLocationOptions, JSParserOptions } from './errors.js'
 import type { BindingPattern, ExpressionNode } from './node-types.js'
+import { canIndexSource, scanDocument } from './scan-cache.js'
 
 export function finalizeAst(
   ast: ExpressionNode,
@@ -59,15 +60,8 @@ function createLocationResolver(source: string, options: true | JSLocationOption
   if (!Number.isInteger(startColumn) || startColumn < 0) {
     throw new TypeError('locations.startColumn must be a non-negative integer')
   }
-  const lineStarts = [0]
-
-  for (let index = 0; index < source.length; index += 1) {
-    const code = source.charCodeAt(index)
-    if (code === 13 && source.charCodeAt(index + 1) === 10) index += 1
-    if (code === 10 || code === 13 || code === 0x2028 || code === 0x2029) {
-      lineStarts.push(index + 1)
-    }
-  }
+  const document = canIndexSource(source) ? scanDocument(source) : undefined
+  const lineStarts = document ? (document.lineStarts ??= indexLines(source)) : indexLines(source)
 
   const positionAt = (offset: number) => {
     let low = 0
@@ -88,4 +82,16 @@ function createLocationResolver(source: string, options: true | JSLocationOption
     start: positionAt(start),
     end: positionAt(end),
   })
+}
+
+function indexLines(source: string): number[] {
+  const starts = [0]
+  for (let index = 0; index < source.length; index += 1) {
+    const code = source.charCodeAt(index)
+    if (code === 13 && source.charCodeAt(index + 1) === 10) index += 1
+    if (code === 10 || code === 13 || code === 0x2028 || code === 0x2029) {
+      starts.push(index + 1)
+    }
+  }
+  return starts
 }
