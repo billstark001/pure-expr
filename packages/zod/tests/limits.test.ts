@@ -96,7 +96,7 @@ describe('validation budgets', () => {
     const schema = compileSchema('z.object({ name: z.string().default("guest") })', {
       maxInputLength: 8,
     })
-    expect(schema.safeParse({}).error?.issues[0].message).toContain('After applying defaults')
+    expect(schema.safeParse({}).error?.issues[0].message).toContain('Invalid parsed output')
     expect(schema.validate({})).toBe(false)
     expect(schema.validate({ name: 'Ada' })).toBe(true)
     expect(schema.parse({ name: 'Ada' })).toEqual({ name: 'Ada' })

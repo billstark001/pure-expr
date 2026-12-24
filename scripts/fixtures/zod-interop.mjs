@@ -7,7 +7,7 @@ import { generate } from 'astring'
 // Execute the printed expression in a native Zod module in the temporary consumer.
 // Only this fixed fixture is used as source for the module.
 const compiled = compileSchema(`
-  z.object({
+  z.strictObject({
     code: z.string().length(2),
     counts: z.int().nonnegative().array().min(2).max(2),
     role: z.literal('viewer').or(z.literal('editor')).default('viewer')
@@ -41,7 +41,7 @@ for (const invalid of [
   const issues = checkIssues(invalid)
   assert.deepEqual(
     issues.map((issue) => issue.exact),
-    [true, true],
+    [true, undefined],
   )
 }
 checkIssues({ ...input, counts: [-1, 1.5] })

@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import { compileSchema, compileSchemaAst, parseSchema } from '../src/index.js'
 
-const profile = `z.object({
+const profile = `z.strictObject({
   name: z.string().min(1).describe("Display name"),
   enabled: z.boolean().default(true),
   alias: z.string().nullable().optional()
@@ -32,17 +32,25 @@ describe('schema expressions', () => {
     expect(parsed.ast).toStrictEqual(parseExpression(source, { locations: true }))
     expect(parsed.definition).toEqual({
       type: 'object',
-      properties: { name: { type: 'string', minLength: 2 } },
+      properties: {
+        name: {
+          type: 'string',
+          checks: [
+            { op: 'min', value: 2 },
+            { op: 'min', value: 1 },
+          ],
+        },
+      },
     })
 
     const ast = compileSchemaAst(parsed.ast).toESTree()
     expect(ast).toMatchObject({
       type: 'CallExpression',
-      callee: { property: { type: 'Identifier', name: 'strictObject' } },
+      callee: { property: { type: 'Identifier', name: 'object' } },
     })
     expect(ast).not.toHaveProperty('loc')
     expect(ast).toStrictEqual(
-      compileSchema('z.strictObject({ name: z.string().min(2) })').toESTree(),
+      compileSchema('z.object({ name: z.string().min(2).min(1) })').toESTree(),
     )
     expect(parsed.ast).toMatchObject({ callee: { property: { name: 'object' } } })
   })

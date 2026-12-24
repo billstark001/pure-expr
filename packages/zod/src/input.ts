@@ -12,6 +12,11 @@ export function isUnsafeKey(key: string): boolean {
 
 type Visit = { value: object } | { leave: object }
 
+export interface JSONSize {
+  nodes: number
+  length: number
+}
+
 interface InputIssue {
   message: string
   limit?: true
@@ -26,7 +31,11 @@ export function checkInput(input: unknown, limits: InputLimits): string | undefi
 }
 
 /** Inspect data descriptors only. Shared subtrees count once for each occurrence. */
-export function inspectInput(input: unknown, limits: InputLimits): InputIssue | undefined {
+export function inspectInput(
+  input: unknown,
+  limits: InputLimits,
+  size?: JSONSize,
+): InputIssue | undefined {
   const { maxInputDepth, maxInputNodes, maxInputLength } = limits
   if (maxInputNodes < 1) return exceeded('node count', maxInputNodes)
   if (maxInputDepth < 1) return exceeded('depth', maxInputDepth)
@@ -41,7 +50,11 @@ export function inspectInput(input: unknown, limits: InputLimits): InputIssue | 
     if (length > maxInputLength) return exceeded('length', maxInputLength)
   }
 
-  if (input === null || typeof input !== 'object') return scalar(input)
+  if (input === null || typeof input !== 'object') {
+    const error = scalar(input)
+    if (size && !error) Object.assign(size, { nodes, length })
+    return error
+  }
   const pending: Visit[] = [{ value: input }]
   const ancestors = new Set<object>()
   try {
@@ -98,4 +111,5 @@ export function inspectInput(input: unknown, limits: InputLimits): InputIssue | 
   } catch {
     return { message: 'Input could not be inspected safely' }
   }
+  if (size) Object.assign(size, { nodes, length })
 }

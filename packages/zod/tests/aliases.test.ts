@@ -5,19 +5,18 @@ import { compileSchema, compileSchemaAst, parseSchema, SchemaError } from '../sr
 
 describe('schema aliases', () => {
   test.each([
-    ['z.int()', 'z.number().int()'],
-    ['z.int().nonnegative().lte(3)', 'z.number().int().min(0).max(3)'],
+    ['z.int().nonnegative().lte(3)', 'z.int().min(0).max(3)'],
     ['z.number().gte(-2.5).nonpositive()', 'z.number().min(-2.5).max(0)'],
-    ['z.number().min(2).nonnegative().gte(1)', 'z.number().min(2)'],
-    ['z.number().max(-2).nonpositive().lte(-1)', 'z.number().max(-2)'],
+    ['z.number().min(2).nonnegative().gte(1)', 'z.number().min(2).min(0).min(1)'],
+    ['z.number().max(-2).nonpositive().lte(-1)', 'z.number().max(-2).max(0).max(-1)'],
     ['z.string().nonempty()', 'z.string().min(1)'],
-    ['z.string().min(2).nonempty()', 'z.string().min(2)'],
+    ['z.string().min(2).nonempty()', 'z.string().min(2).min(1)'],
     ['z.boolean().array().nonempty()', 'z.array(z.boolean()).min(1)'],
     ['z.optional(z.string())', 'z.string().optional()'],
     ['z.nullable(z.string())', 'z.string().nullable()'],
     ['z.nullish(z.boolean())', 'z.boolean().nullable().optional()'],
     ['z.boolean().nullish()', 'z.boolean().nullable().optional()'],
-    ['z.object({a:z.int()}).strict()', 'z.strictObject({a:z.number().int()})'],
+    ['z.object({a:z.int()}).passthrough()', 'z.object({a:z.int()}).loose()'],
     [
       'z.string().or(z.number()).or(z.null())',
       'z.union([z.union([z.string(), z.number()]), z.null()])',
@@ -34,7 +33,7 @@ describe('schema aliases', () => {
   })
 
   test('keeps optional fields, null, inclusive bounds and strict keys distinct', () => {
-    const schema = compileSchema(`z.object({
+    const schema = compileSchema(`z.strictObject({
       names: z.string().nonempty().array().nonempty(),
       score: z.int().gte(-1).nonpositive(),
       nickname: z.nullish(z.string()),
@@ -73,7 +72,6 @@ describe('schema aliases', () => {
     'z.string().array(z.string())',
     'z.number().nonempty()',
     'z.string().nonempty(1)',
-    'z.array(z.boolean()).nonempty().max(0)',
     'z.string().gte(1)',
     'z.array(z.boolean()).lte(1)',
     'z.number().gte()',
@@ -81,7 +79,6 @@ describe('schema aliases', () => {
     'z.string().nonnegative()',
     'z.boolean().nonpositive()',
     'z.number().nonpositive(0)',
-    'z.number().positive().nonpositive()',
     'z.string().or()',
     'z.string().or(z.any())',
     'z.string().or(other())',

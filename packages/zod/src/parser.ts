@@ -1,89 +1,37 @@
 import {
   type AstNode,
+  createLocationResolver,
   type ExpressionNode,
   JSLexError,
   JSParseError,
+  JSParseLimitError,
   parseExpression,
 } from 'pure-expr'
 
-import { type SchemaDefinition, SchemaError, type SchemaLimits } from './definition.js'
-import { isUnsafeKey } from './input.js'
-
-function fail(node: AstNode, message: string): never {
-  const position = node.loc?.start
-  throw new SchemaError(
-    position ? `${message} at ${position.line}:${position.column + 1}` : message,
-    { code: 'invalid_expression', loc: node.loc ?? undefined },
-  )
-}
-
-function scalar(node: ExpressionNode) {
-  if (node.type === 'Literal') {
-    const { value } = node
-    if (value === null || typeof value === 'string' || typeof value === 'boolean') return value
-    if (typeof value === 'number' && Number.isFinite(value)) return value
-  }
-  if (
-    node.type === 'UnaryExpression' &&
-    node.operator === '-' &&
-    node.argument.type === 'Literal' &&
-    typeof node.argument.value === 'number' &&
-    Number.isFinite(node.argument.value)
-  )
-    return -node.argument.value
-  return fail(node, 'Expected a JSON scalar literal')
-}
-
-function stringLiteral(node: ExpressionNode): string {
-  const value = scalar(node)
-  return typeof value === 'string' ? value : fail(node, 'Expected a string literal')
-}
-
-function elements(node: ExpressionNode): ExpressionNode[] {
-  if (node.type !== 'ArrayExpression') fail(node, 'Expected an array literal')
-  return node.elements.map((item) => {
-    if (!item || item.type === 'SpreadElement')
-      fail(node, 'Array holes and spreads are not allowed')
-    return item
-  })
-}
+import { elements, fail, fields, isRecord, readArguments } from './arguments.js'
+import { normalizeCallback } from './callback.js'
+import { metadata } from './definition-input.js'
+import {
+  type SchemaCheck,
+  type SchemaDefinition,
+  SchemaError,
+  type SchemaLimits,
+} from './definition.js'
+import { createScope, type SchemaScope } from './scope.js'
 
 type Lower = (node: ExpressionNode) => SchemaDefinition
+type Arguments = ReturnType<typeof readArguments>
 
-function properties(node: ExpressionNode, lower: Lower): Record<string, SchemaDefinition> {
-  if (node.type !== 'ObjectExpression') fail(node, 'Expected an object literal')
-  const result: Record<string, SchemaDefinition> = Object.create(null)
-  for (const field of node.properties) {
-    if (field.type !== 'Property' || field.computed || field.shorthand) {
-      fail(field, 'Expected a static field name and schema')
-    }
-    const key = field.key.type === 'Identifier' ? field.key.name : stringLiteral(field.key)
-    if (isUnsafeKey(key)) fail(field, `Unsafe field name '${key}'`)
-    if (Object.hasOwn(result, key)) fail(field, `Duplicate field '${key}'`)
-    result[key] = lower(field.value)
-  }
-  return result
-}
-
-function bound(
-  schema: SchemaDefinition,
-  method: 'min' | 'max' | 'length',
-  arg: AstNode,
-  value: ReturnType<typeof scalar>,
-): SchemaDefinition {
-  if (typeof value !== 'number') fail(arg, 'Expected a numeric bound')
-  if (schema.type === 'number' && method !== 'length') {
-    if (method === 'min') schema.min = Math.max(value, schema.min ?? value)
-    else schema.max = Math.min(value, schema.max ?? value)
-  } else if (schema.type === 'string' || schema.type === 'array') {
-    if (!Number.isSafeInteger(value) || value < 0)
-      fail(arg, 'Expected a non-negative integer length')
-    if (method !== 'max') schema.minLength = Math.max(value, schema.minLength ?? value)
-    if (method !== 'min') schema.maxLength = Math.min(value, schema.maxLength ?? value)
-  } else {
-    fail(arg, `Unsupported .${method}() on ${schema.type}`)
-  }
-  return schema
+function constraint(inner: SchemaDefinition, check: SchemaCheck, at: AstNode): SchemaDefinition {
+  if (
+    inner.type !== 'number' &&
+    inner.type !== 'string' &&
+    inner.type !== 'array' &&
+    inner.type !== 'refine'
+  )
+    fail(at, `Unsupported .${check.op}() on ${inner.type}`)
+  // Zod runs checks in the order supplied, even when a later check is stricter.
+  return { ...inner, checks: [...(inner.checks ?? []), check] }
 }
 
 function wrap(
@@ -95,21 +43,34 @@ function wrap(
   return { type: method, inner }
 }
 
-/** Track source ranges separately from the serializable definition. */
+/** Resolve each scope once per entry point. Only the main expression supplies editor locations. */
 export function lower(
   root: ExpressionNode,
+  limits: SchemaLimits,
+  scope?: SchemaScope,
   locations?: WeakMap<object, NonNullable<AstNode['loc']>>,
 ): SchemaDefinition {
-  function visit(node: ExpressionNode): SchemaDefinition {
-    const definition = lowerCall(node, visit)
-    if (node.loc) locations?.set(definition, node.loc)
-    return definition
+  const bindings = createScope(scope, limits, (source) => lowerTree(parseSource(source, limits)))
+  const read = readArguments(bindings.variables, limits)
+  function lowerTree(tree: ExpressionNode, track = false) {
+    let depth = 0
+    function visit(node: ExpressionNode): SchemaDefinition {
+      depth++
+      const definition =
+        node.type === 'Identifier'
+          ? bindings.schema(node.name, depth)
+          : lowerCall(node, visit, read)
+      depth--
+      if (track && node.loc) locations?.set(definition, node.loc)
+      return definition
+    }
+    return visit(tree)
   }
-  return visit(root)
+  return lowerTree(root, true)
 }
 
-/** Interpret only static calls in the schema grammar. No evaluator or dynamic dispatch. */
-function lowerCall(node: ExpressionNode, lower: Lower): SchemaDefinition {
+/** Interpret static calls only. Never look up a method on a host value. */
+function lowerCall(node: ExpressionNode, lower: Lower, read: Arguments): SchemaDefinition {
   if (
     node.type !== 'CallExpression' ||
     node.optional ||
@@ -125,8 +86,16 @@ function lowerCall(node: ExpressionNode, lower: Lower): SchemaDefinition {
     if (arg.type === 'SpreadElement') fail(arg, 'Spread arguments are not allowed')
     return arg
   })
-  function arity(count: number) {
-    if (args.length !== count) fail(property, `${method} expects ${count} argument(s)`)
+  function arity(count: number, optional = false) {
+    if (args.length !== count && !(optional && args.length === count + 1))
+      fail(
+        property,
+        `${method} expects ${count}${optional ? ' or ' + (count + 1) : ''} argument(s)`,
+      )
+  }
+  function message(count: number, kind: 'factory' | 'check' = 'factory') {
+    arity(count, true)
+    return read.options(args[count], kind)
   }
 
   if (object.type === 'Identifier' && object.name === 'z') {
@@ -135,46 +104,57 @@ function lowerCall(node: ExpressionNode, lower: Lower): SchemaDefinition {
       case 'number':
       case 'boolean':
       case 'null':
-        arity(0)
-        return { type: method }
+        return { type: method, ...message(0) }
       case 'int':
-        arity(0)
-        return { type: 'number', integer: true }
-      case 'literal':
-        arity(1)
-        return { type: method, value: scalar(args[0]) }
-      case 'enum':
-        arity(1)
-        return { type: method, values: elements(args[0]).map(stringLiteral) }
+        return { type: 'number', integer: true, ...message(0) }
+      case 'literal': {
+        const extra = message(1)
+        const value = read.json(args[0])
+        if (
+          value !== null &&
+          typeof value === 'object' &&
+          (!Array.isArray(value) || value.some((item) => item !== null && typeof item === 'object'))
+        )
+          fail(args[0], 'Expected a scalar or a list of scalars')
+        return {
+          type: method,
+          ...extra,
+          value: value as Extract<SchemaDefinition, { type: 'literal' }>['value'],
+        }
+      }
+      case 'enum': {
+        const extra = message(1)
+        const values = read.json(args[0])
+        if (!Array.isArray(values) || values.some((v) => typeof v !== 'string'))
+          fail(args[0], 'Expected a list of string literals')
+        return { type: method, values, ...extra }
+      }
       case 'object':
       case 'strictObject':
-        arity(1)
-        return { type: 'object', properties: properties(args[0], lower) }
+      case 'looseObject':
+        if (args.length === 0) return { type: method, properties: {} }
+        return { type: method, ...message(1), properties: fields(args[0], lower) }
       case 'array':
+        return { type: 'array', ...message(1), element: lower(args[0]) }
       case 'optional':
       case 'nullable':
       case 'nullish':
         arity(1)
         return wrap(method, lower(args[0]))
       case 'record': {
-        arity(2)
+        const extra = message(2)
         const key = lower(args[0])
-        if (key.type !== 'string' || Object.keys(key).length !== 1) {
-          fail(args[0], 'Record keys must be z.string()')
-        }
-        return { type: method, value: lower(args[1]) }
+        return { type: method, key, value: lower(args[1]), ...extra }
       }
       case 'tuple':
-        arity(1)
-        return { type: method, items: elements(args[0]).map(lower) }
+        return { type: method, ...message(1), items: elements(args[0]).map(lower) }
       case 'union':
-        arity(1)
-        return { type: method, options: elements(args[0]).map(lower) }
+        return { type: method, ...message(1), options: elements(args[0]).map(lower) }
       case 'discriminatedUnion':
-        arity(2)
         return {
           type: method,
-          discriminator: stringLiteral(args[0]),
+          ...message(2),
+          discriminator: read.string(args[0]),
           options: elements(args[1]).map(lower),
         }
       default:
@@ -187,29 +167,43 @@ function lowerCall(node: ExpressionNode, lower: Lower): SchemaDefinition {
     case 'min':
     case 'max':
     case 'length':
-      arity(1)
-      return bound(inner, method, args[0], scalar(args[0]))
-    case 'nonempty':
-      arity(0)
-      if (inner.type !== 'string' && inner.type !== 'array')
-        fail(property, '.nonempty() requires a string or array schema')
-      return bound(inner, 'min', property, 1)
     case 'gte':
-    case 'lte':
-      arity(1)
-      if (inner.type !== 'number') fail(property, `.${method}() requires a number schema`)
-      return bound(inner, method === 'gte' ? 'min' : 'max', args[0], scalar(args[0]))
+    case 'lte': {
+      const extra = message(1, 'check')
+      const value = read.scalar(args[0])
+      if (typeof value !== 'number') fail(args[0], 'Expected a numeric bound')
+      const op = method === 'gte' ? 'min' : method === 'lte' ? 'max' : method
+      if (method === 'gte' || method === 'lte') {
+        let base = inner
+        while (base.type === 'refine') base = base.inner
+        if (base.type !== 'number') fail(property, `.${method}() requires a number schema`)
+      }
+      return constraint(inner, { op, value, ...extra }, property)
+    }
+    case 'nonempty':
     case 'nonnegative':
-    case 'nonpositive':
+    case 'nonpositive': {
+      let base = inner
+      while (base.type === 'refine') base = base.inner
+      if (
+        method === 'nonempty'
+          ? base.type !== 'string' && base.type !== 'array'
+          : base.type !== 'number'
+      )
+        fail(property, `Unsupported .${method}() on ${base.type}`)
+      return constraint(
+        inner,
+        {
+          op: method === 'nonpositive' ? 'max' : 'min',
+          value: method === 'nonempty' ? 1 : 0,
+          ...message(0, 'check'),
+        },
+        property,
+      )
+    }
     case 'int':
     case 'positive':
-      arity(0)
-      if (inner.type !== 'number') fail(property, `.${method}() requires a number schema`)
-      if (method === 'nonnegative') return bound(inner, 'min', property, 0)
-      if (method === 'nonpositive') return bound(inner, 'max', property, 0)
-      if (method === 'int') inner.integer = true
-      else inner.positive = true
-      return inner
+      return constraint(inner, { op: method, ...message(0, 'check') }, property)
     case 'array':
     case 'optional':
     case 'nullable':
@@ -220,15 +214,60 @@ function lowerCall(node: ExpressionNode, lower: Lower): SchemaDefinition {
       arity(1)
       return { type: 'union', options: [inner, lower(args[0])] }
     case 'strict':
+    case 'strip':
+    case 'passthrough':
+    case 'loose':
       arity(0)
-      if (inner.type !== 'object') fail(property, '.strict() requires an object schema')
-      return inner
-    case 'default':
+      return { type: method === 'passthrough' ? 'loose' : method, inner }
+    case 'extend':
+    case 'safeExtend':
       arity(1)
-      return { type: method, inner, value: scalar(args[0]) }
+      return { type: method, inner, properties: fields(args[0], lower) }
+    case 'partial':
+    case 'required':
+    case 'pick':
+    case 'omit': {
+      if ((method === 'partial' || method === 'required') && !args.length)
+        return { type: method, inner }
+      arity(1)
+      const mask = read.json(args[0])
+      if (!isRecord(mask) || Object.values(mask).some((v) => typeof v !== 'boolean'))
+        fail(args[0], 'Expected a boolean field mask')
+      return { type: method, inner, mask: mask as Record<string, boolean> }
+    }
+    case 'prefault':
+    case 'default': {
+      arity(1)
+      const arg = args[0]
+      if (arg.type === 'ArrowFunctionExpression') {
+        if (arg.params.length || arg.async || arg.generator || !arg.expression)
+          fail(arg, 'Expected a zero-parameter default factory')
+        return { type: method, inner, value: read.json(arg.body) }
+      }
+      return { type: method, inner, value: read.json(arg) }
+    }
+    case 'refine':
+      arity(1, true)
+      return {
+        type: method,
+        inner,
+        predicate: normalizeCallback(args[0], 'refine', read.json),
+        ...read.options(args[1], 'refine'),
+      }
+    case 'meta': {
+      arity(1)
+      const meta = read.json(args[0])
+      if (!isRecord(meta)) fail(args[0], 'Expected a metadata object')
+      // A later call must not be able to hide malformed metadata.
+      if (inner.meta && !metadata.safeParse(inner.meta, { jitless: true }).success)
+        fail(args[0], 'Invalid preceding metadata')
+      const result = { ...inner, meta: { ...inner.meta, ...meta } }
+      if (Object.hasOwn(meta, 'description')) delete result.description
+      return result
+    }
     case 'describe':
       arity(1)
-      return { ...inner, description: stringLiteral(args[0]) }
+      return { ...inner, description: read.string(args[0]) }
     default:
       fail(property, `Unsupported schema method '.${method}'`)
   }
@@ -243,11 +282,7 @@ function syntaxLocation(source: string, error: unknown) {
         : undefined
   if (start === undefined) return undefined
   const end = error instanceof JSParseError ? (error.end ?? start) : start + 1
-  function position(offset: number) {
-    const lines = source.slice(0, offset).split(/\r\n|[\r\n\u2028\u2029]/u)
-    return { line: lines.length, column: lines[lines.length - 1].length }
-  }
-  return { start: position(start), end: position(end) }
+  return createLocationResolver(source)(start, end)
 }
 
 export function parseSource(source: string, limits: SchemaLimits): ExpressionNode {
@@ -256,25 +291,20 @@ export function parseSource(source: string, limits: SchemaLimits): ExpressionNod
   try {
     return parseExpression(source, {
       locations: true,
-      allowArrowFunctions: false,
+      allowArrowFunctions: true,
       allowAssignments: false,
       allowRegexLiterals: false,
-      allowTemplateLiterals: false,
+      allowTemplateLiterals: true,
       allowTaggedTemplates: false,
       maxSourceLength: limits.maxSourceLength,
       maxAstNodes: limits.maxAstNodes,
       maxAstDepth: limits.maxAstDepth,
       maxObjectProperties: limits.maxObjectProperties,
-      maxCallArguments: 2,
+      maxCallArguments: 3,
     })
   } catch (cause) {
-    // pure-expr reports parser budgets as tokenless JSParseErrors with this prefix.
-    const exceeded =
-      cause instanceof JSParseError &&
-      cause.start === undefined &&
-      cause.message.startsWith('Expression exceeds maximum ')
     throw new SchemaError(cause instanceof Error ? cause.message : 'Invalid schema expression', {
-      code: exceeded ? 'limit_exceeded' : 'invalid_syntax',
+      code: cause instanceof JSParseLimitError ? 'limit_exceeded' : 'invalid_syntax',
       loc: syntaxLocation(source, cause),
       cause,
     })

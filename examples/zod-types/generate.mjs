@@ -3,7 +3,7 @@ import { generate } from 'astring'
 
 // In a build script, this expression could come from a saved schema.
 const user = compileSchema(`
-  z.object({
+  z.strictObject({
     name: z.string().min(1),
     nickname: z.string().optional(),
     role: z.enum(["editor", "viewer"]).default("viewer")

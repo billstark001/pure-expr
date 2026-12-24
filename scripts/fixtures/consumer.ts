@@ -6,6 +6,8 @@ import {
   type SchemaDefinitionSnapshot,
   SchemaError,
   type SchemaErrorCode,
+  type SchemaOptions,
+  type SchemaScope,
 } from '@pure-expr/zod'
 import type { CallExpression } from 'estree'
 import * as core from 'pure-expr'
@@ -97,6 +99,7 @@ function rejectsSnapshotEdits(value: typeof parsed.definition) {
   return false
 }
 const code: SchemaErrorCode = new SchemaError('Invalid definition').code
+if (parsed.ast.type !== 'CallExpression') throw new Error('Expected a schema call')
 const original: CallExpression = parsed.ast
 const schema = compileSchemaAst(original)
 const normalized: CallExpression = schema.toESTree()
@@ -109,11 +112,36 @@ if (
   code !== 'invalid_definition' ||
   !original.loc ||
   !compileSchemaAst(normalized).safeParse({ name: 'Ada' }).success ||
-  compileSchemaAst(expression).toJSONSchema({ io: 'input' }).additionalProperties !== false ||
+  compileSchemaAst(expression).toJSONSchema({ io: 'input' }).additionalProperties !== undefined ||
   !schema.safeParse({ name: 'Ada' }).success ||
   schema.toZod().safeParse({ name: '' }).success ||
   !restored.safeParse({ name: 'Ada' }).success ||
-  restored.safeParse({ name: 'Ada', extra: true }).success
+  !restored.safeParse({ name: 'Ada', extra: true }).success ||
+  'extra' in (restored.parse({ name: 'Ada', extra: true }) as object)
 ) {
   throw new Error('Packed schema validation failed')
+}
+
+const scope: SchemaScope = {
+  schemas: { Point: 'z.object({ x: z.number(), y: z.number() })' },
+  values: { CENTER: { x: 2, y: 3 }, MIN: 1 },
+}
+const schemaOptions: SchemaOptions = { scope }
+const reference: core.ExpressionNode = parseSchema('Point', schemaOptions).ast
+const scoped = compileSchema(
+  `Point.extend({
+    label: z.string().min(MIN, { error: issue => 'At least ' + issue.minimum })
+  }).refine(v => v.x <= v.y, { error: 'invalid', path: ['y'] }).meta({ widget: 'point' })`,
+  schemaOptions,
+)
+const scopedTree: CallExpression = scoped.toESTree()
+const invalidPoint = { x: 3, y: 2, label: 'P' }
+if (
+  reference.type !== 'Identifier' ||
+  !compileSchemaAst(reference, schemaOptions).validate({ x: 2, y: 3 }) ||
+  !compileSchema('z.object({ point: Point.default(CENTER) })', schemaOptions).validate({}) ||
+  !compileSchemaAst(scopedTree).validate({ ...invalidPoint, y: 4 }) ||
+  compileSchema(scoped.definition).safeParse(invalidPoint).error?.issues[0]?.message !== 'invalid'
+) {
+  throw new Error('Packed scoped schemas and callbacks failed to round-trip')
 }

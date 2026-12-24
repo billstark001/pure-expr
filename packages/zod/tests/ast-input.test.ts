@@ -64,7 +64,7 @@ describe('external ESTree input', () => {
       { ...call, arguments: [{ ...literal, value: null, regex: { pattern: 'x', flags: '' } }] },
       { ...call, arguments: [{ ...literal, bigint: '1' }] },
       { ...call, arguments: [{ ...unary, prefix: false }] },
-      { ...call, arguments: [{ ...unary, operator: '+' }] },
+      { ...call, arguments: [{ ...unary, operator: 'delete' }] },
     ]) {
       expect(() => compileSchemaAst(input)).toThrow(SchemaError)
     }
@@ -96,13 +96,13 @@ describe('external ESTree input', () => {
 
   test.each([
     'z.any()',
-    'z.string().refine(() => true)',
+    'z.string().refine(x => x.slice(2))',
     'z.object({a:z.number(), a:z.string()})',
     'z["string"]()',
     'z?.string()',
-    'z.string().max(0).default("no")',
-    'z.number().min(2).max(1)',
-    'z.enum(["x","x"])',
+    'z.string().max(0).default(() => fn())',
+    'z.number().min(true)',
+    'z.enum(["x",1])',
     'z.object({ constructor: z.string() })',
   ])('applies the same expression and semantic checks to %s', (source) => {
     const ast = parseExpression(source)
@@ -142,9 +142,7 @@ describe('external ESTree input', () => {
     const def = compiled.definition
     if (def.type !== 'object') throw new Error('Expected an object definition')
     expect(Object.isFrozen(def.properties.n)).toBe(true)
-    expect(compiled.toESTree()).toEqual(
-      compileSchema('z.strictObject({ n: z.number() })').toESTree(),
-    )
+    expect(compiled.toESTree()).toEqual(compileSchema('z.object({ n: z.number() })').toESTree())
     expect(compiled.parse({ n: 1 })).toEqual({ n: 1 })
   })
 

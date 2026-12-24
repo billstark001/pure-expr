@@ -1,35 +1,47 @@
-import type { AstNode } from 'pure-expr'
+import type { AstNode, Identifier } from 'pure-expr'
 import { z } from 'zod'
 
 import { readAst } from './ast-input.js'
 import { buildSchema } from './compiler.js'
+import { readDefinition } from './definition-input.js'
 import {
-  readDefinition,
-  resolveLimits,
+  checkDefinitionInput,
+  resolveOptions,
   type SchemaDefinition,
   type SchemaDefinitionSnapshot,
   SchemaError,
   type SchemaLimits,
+  type SchemaOptions,
 } from './definition.js'
 import { type SchemaExpression, toESTree } from './estree.js'
 import { checkInput } from './input.js'
 import { toJSONSchema } from './json-schema.js'
 import { lower, parseSource } from './parser.js'
+import { readBindings } from './scope.js'
 
 export {
   defaultSchemaLimits,
+  type JSONValue,
+  type SchemaCheck,
   type SchemaDefinition,
   type SchemaDefinitionSnapshot,
   SchemaError,
   type SchemaErrorCode,
   type SchemaLimits,
+  type SchemaMessage,
+  type SchemaMetadata,
+  type SchemaOptions,
 } from './definition.js'
+export type { SchemaCallback } from './callback.js'
+export type { SchemaScope } from './scope.js'
 export type { SchemaExpression } from './estree.js'
 
-export interface ParsedSchema {
+export interface ParsedSchema<
+  T extends SchemaExpression | Identifier = SchemaExpression | Identifier,
+> {
   readonly source: string
   /** Original calls, raw literal spellings and ESTree locations. */
-  readonly ast: SchemaExpression
+  readonly ast: T
   readonly definition: SchemaDefinitionSnapshot
   /** Validator for the original expression. Recompile the AST after editing it. */
   readonly compiled: CompiledSchema
@@ -53,15 +65,25 @@ export interface CompiledSchema {
 }
 
 /** Inspect one complete, checked schema expression without normalizing the source tree. */
-export function parseSchema(source: string, options: Partial<SchemaLimits> = {}): ParsedSchema {
-  const limits = resolveLimits(options)
+export function parseSchema(
+  source: string,
+  options?: Partial<SchemaLimits> & { scope?: undefined },
+): ParsedSchema<SchemaExpression>
+export function parseSchema(source: string, options: SchemaOptions): ParsedSchema
+export function parseSchema(source: string, options: SchemaOptions = {}): ParsedSchema {
+  const { limits, scope } = resolveOptions(options)
   const ast = parseSource(source, limits)
   const locations = new WeakMap<object, NonNullable<AstNode['loc']>>()
-  const input = lower(ast, locations)
+  const input = lower(ast, limits, scope, locations)
   try {
     const compiled = compile(input, limits)
-    // Successful lowering establishes the narrower, printer-compatible call grammar.
-    return { source, ast: ast as SchemaExpression, definition: compiled.definition, compiled }
+    // Successful lowering establishes the narrower, printer-compatible grammar.
+    return {
+      source,
+      ast: ast as SchemaExpression | Identifier,
+      definition: compiled.definition,
+      compiled,
+    }
   } catch (error) {
     // The definition reader copies its input. Follow the failing path on the
     // original lowered tree to find the closest enclosing source expression.
@@ -81,19 +103,19 @@ export function parseSchema(source: string, options: Partial<SchemaLimits> = {})
 /** Compile a restricted Zod expression or a saved definition for repeated validation. */
 export function compileSchema(
   input: string | SchemaDefinition,
-  options: Partial<SchemaLimits> = {},
+  options: SchemaOptions = {},
 ): CompiledSchema {
   if (typeof input === 'string') return parseSchema(input, options).compiled
-  return compile(input, resolveLimits(options))
+  const { limits, scope } = resolveOptions(options)
+  // Saved definitions are closed. Validate the envelope but never resolve free names in them.
+  if (scope !== undefined) readBindings(scope, limits)
+  return compile(input, limits)
 }
 
 /** Compile an external ESTree expression, including trees loaded from JSON. */
-export function compileSchemaAst(
-  ast: unknown,
-  options: Partial<SchemaLimits> = {},
-): CompiledSchema {
-  const limits = resolveLimits(options)
-  return compile(lower(readAst(ast, limits)), limits)
+export function compileSchemaAst(ast: unknown, options: SchemaOptions = {}): CompiledSchema {
+  const { limits, scope } = resolveOptions(options)
+  return compile(lower(readAst(ast, limits), limits, scope), limits)
 }
 
 // The definition validator has already copied and bounded this JSON tree. Prevent
@@ -106,7 +128,9 @@ function freezeSnapshot(value: unknown): void {
 
 function compile(input: SchemaDefinition, limits: SchemaLimits): CompiledSchema {
   const definition = readDefinition(input, limits)
-  const { schema, hasDefaults } = buildSchema(definition, limits)
+  const { schema, needsOutputCheck, parseDocument } = buildSchema(definition, limits)
+  // Callback normalization and shorthand expansion can increase the snapshot size.
+  checkDefinitionInput(definition, limits)
   freezeSnapshot(definition)
 
   function invalid(message: string): z.ZodSafeParseError<unknown> {
@@ -116,11 +140,18 @@ function compile(input: SchemaDefinition, limits: SchemaLimits): CompiledSchema 
   function safeParse(value: unknown): z.ZodSafeParseResult<unknown> {
     const message = checkInput(value, limits)
     if (message) return invalid(message)
-    const result = schema.safeParse(value, { jitless: true })
-    // Defaults can grow a document or fill a later tuple slot after an omitted value.
-    if (hasDefaults && result.success) {
+    let result: z.ZodSafeParseResult<unknown>
+    try {
+      result = parseDocument(value)
+    } catch (error) {
+      if (error instanceof SchemaError && error.code === 'limit_exceeded')
+        return invalid(`After applying defaults: ${error.message}`)
+      throw error
+    }
+    // Defaults and exhaustive records can add fields or non-JSON values.
+    if (needsOutputCheck && result.success) {
       const error = checkInput(result.data, limits)
-      if (error) return invalid(`After applying defaults: ${error}`)
+      if (error) return invalid(`Invalid parsed output: ${error}`)
     }
     return result
   }
@@ -128,8 +159,8 @@ function compile(input: SchemaDefinition, limits: SchemaLimits): CompiledSchema 
   return {
     definition,
     validate(value) {
-      // Defaults can change acceptance when the output fails its JSON checks.
-      if (hasDefaults) return safeParse(value).success
+      // Check the parsed output whenever Zod can add fields.
+      if (needsOutputCheck) return safeParse(value).success
       return checkInput(value, limits) === undefined && schema.validate(value, { jitless: true })
     },
     safeParse,

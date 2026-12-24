@@ -36,8 +36,8 @@ describe('structured schema diagnostics', () => {
     expect(result.message).toContain('2:4')
   })
 
-  test('locates a nested invalid default in source and saved definitions', () => {
-    const source = 'z.object({ user: z.object({\n  age: z.int().nonnegative().default(-1)\n}) })'
+  test('locates a nested invalid projection in source and saved definitions', () => {
+    const source = 'z.object({ user: z.object({\n  age: z.object({}).pick({missing:true})\n}) })'
     const path = ['properties', 'user', 'properties', 'age']
     const saved: SchemaDefinition = {
       type: 'object',
@@ -45,36 +45,39 @@ describe('structured schema diagnostics', () => {
         user: {
           type: 'object',
           properties: {
-            age: { type: 'default', inner: { type: 'number', integer: true, min: 0 }, value: -1 },
+            age: {
+              type: 'pick',
+              inner: { type: 'object', properties: {} },
+              mask: { missing: true },
+            },
           },
         },
       },
     }
     for (const run of [() => compileSchema(source), () => parseSchema(source)]) {
       const result = schemaError(run)
-      expect(result).toMatchObject({ code: 'invalid_default', path })
+      expect(result).toMatchObject({ code: 'invalid_definition', path })
       expect(result.loc?.start).toEqual({ line: 2, column: 7 })
-      expect(result.cause).toBeInstanceOf(z.ZodError)
+      expect(result.cause).toBeInstanceOf(Error)
     }
     const ast = parseExpression(source, { locations: true })
     for (const run of [() => compileSchema(saved), () => compileSchemaAst(ast)]) {
       const result = schemaError(run)
-      expect(result).toMatchObject({ code: 'invalid_default', path })
+      expect(result).toMatchObject({ code: 'invalid_definition', path })
       expect(result.loc).toBeUndefined()
     }
   })
 
   test.each([
-    ['z.array(z.string().min(4).max(3))', 'invalid_bounds', ['element']],
-    ['z.record(z.string(), z.int().positive().max(0))', 'invalid_bounds', ['value']],
-    ['z.nullish(z.enum(["a", "a"]))', 'duplicate_enum_value', ['inner', 'inner']],
-    ['z.tuple([z.string(), z.int().min(1).max(0)])', 'invalid_bounds', ['items', 1]],
-    ['z.string().or(z.enum([]))', 'invalid_definition', ['options', 1, 'values']],
+    ['z.array(z.string().int())', 'invalid_definition', ['element']],
+    ['z.record(z.string(),z.string().positive())', 'invalid_definition', ['value']],
+    ['z.tuple([z.string(),z.int().length(3)])', 'invalid_definition', ['items', 1]],
+    ['z.string().or(z.union([]))', 'invalid_definition', ['options', 1, 'options']],
     ['z.object({ toString: z.string() })', 'reserved_field', ['properties', 'toString']],
     [
-      'z.discriminatedUnion("k", [z.object({ k: z.literal(1) }), z.object({ k: z.literal(1) })])',
+      'z.array(z.discriminatedUnion("k", [z.object({ k: z.literal(1) }), z.object({ k: z.literal(1) })]))',
       'invalid_discriminator',
-      ['options', 1, 'properties', 'k'],
+      ['element'],
     ],
   ] as const)('reports normalized paths in %s', (source, code, path) => {
     const result = schemaError(() => parseSchema(source))
