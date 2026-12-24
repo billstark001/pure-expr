@@ -22,9 +22,11 @@ Copy `generate.mjs` and `verify.ts` into a project that can resolve `@pure-expr/
 pnpm add zod@^4.6.7
 pnpm add -D astring typescript
 node generate.mjs > user.ts
-pnpm exec tsc --strict --module nodenext --outDir dist verify.ts
+pnpm exec tsc --ignoreConfig --strict --module nodenext --outDir dist verify.ts
 node dist/verify.js
 ```
+
+The example uses TypeScript 7. The `--ignoreConfig` flag lets you check `verify.ts` and its imports with the command-line options even if the project has a `tsconfig.json`. For a project build, include the generated file in your TypeScript project and use your usual type check.
 
 The build resolves `Profile` and `ROLES` from the compilation scope, inlines the fields and enum values, and prints a message callback. The emitted module needs no scope. `UserInput` allows an omitted role. After validation, `User` always has a role of `"editor"` or `"viewer"`. The emitted `z.strictObject` rejects unknown keys. The generated module imports only `zod`. Use `import type { User, UserInput } from './user.js'` if a consumer only needs types.
 

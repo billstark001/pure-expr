@@ -30,7 +30,7 @@ Expressions are read-only by default. Function calls require permission. Read th
 
 ## Validating JSON documents
 
-The [`@pure-expr/zod` workspace prototype](packages/zod/README.md#try-the-prototype) reads a restricted schema expression without executing it. Compile once and reuse the validator for each document.
+The [`@pure-expr/zod` workspace prototype](packages/zod/README.md#try-the-prototype) compiles restricted Zod expressions with optional [named schemas and JSON constants](packages/zod/README.md#named-schemas-and-constants). Reuse the validator for each document, including cross-field checks and custom errors.
 
 ```ts
 import { compileSchema } from '@pure-expr/zod'
@@ -39,10 +39,10 @@ const item = compileSchema(
   'z.object({ count: z.int().nonnegative(), label: z.string().optional() })',
 )
 item.validate({ count: 2 }) // true
-item.validate({ count: 2, extra: true }) // false
+item.parse({ count: 2, extra: true }) // { count: 2 }
 ```
 
-Both object spellings reject unknown fields. See the [schema language and limits](packages/zod/docs/schemas.md) for the supported subset and the [external build example](examples/zod-types/README.md) for generating a typed Zod module. The npm release workflow currently covers the core and template packages only.
+Zod strips unknown fields by default. Use `z.strictObject` to reject them or `z.looseObject` to keep them. See the [schema language and limits](packages/zod/docs/schemas.md) for the supported subset and the [external build example](examples/zod-types/README.md) for generating a typed Zod module. The npm release workflow currently covers the core and template packages only.
 
 ## Migrating from pure-expr 0.4
 
