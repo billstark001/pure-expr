@@ -6,7 +6,7 @@ This pnpm workspace contains three TypeScript packages. Each builds ESM, CommonJ
 | ---------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | [`pure-expr`](packages/pure-expr/README.md)          | Parse, compile, and evaluate JavaScript-like expressions in a controlled context. | [Expressions](packages/pure-expr/docs/expressions.md) · [Evaluation and safety](packages/pure-expr/docs/evaluation-and-safety.md) |
 | [`@pure-expr/template`](packages/template/README.md) | Render text templates with brace or dollar interpolation.                         | [Templates](packages/template/docs/templates.md)                                                                                  |
-| [`@pure-expr/zod`](packages/zod/README.md)           | Compile restricted Zod expressions and validate JSON documents (prototype).       | [Schemas and validation](packages/zod/docs/schemas.md)                                                                            |
+| [`@pure-expr/zod`](packages/zod/README.md)           | Compile restricted Zod expressions and validate JSON documents.                   | [Schemas and validation](packages/zod/docs/schemas.md)                                                                            |
 
 ## Quick Start
 
@@ -30,7 +30,11 @@ Expressions are read-only by default. Function calls require permission. Read th
 
 ## Validating JSON documents
 
-The [`@pure-expr/zod` workspace prototype](packages/zod/README.md#try-the-prototype) compiles restricted Zod expressions with optional [named schemas and JSON constants](packages/zod/README.md#named-schemas-and-constants). Reuse the validator for each document, including cross-field checks and custom errors.
+[`@pure-expr/zod`](packages/zod/README.md#install) compiles restricted Zod expressions with optional [named schemas and JSON constants](packages/zod/README.md#named-schemas-and-constants). Reuse the validator for each document, including cross-field checks and custom errors.
+
+```sh
+pnpm add @pure-expr/zod
+```
 
 ```ts
 import { compileSchema } from '@pure-expr/zod'
@@ -42,7 +46,7 @@ item.validate({ count: 2 }) // true
 item.parse({ count: 2, extra: true }) // { count: 2 }
 ```
 
-Zod strips unknown fields by default. Use `z.strictObject` to reject them or `z.looseObject` to keep them. See the [schema language and limits](packages/zod/docs/schemas.md) for the supported subset and the [external build example](examples/zod-types/README.md) for generating a typed Zod module. The npm release workflow currently covers the core and template packages only.
+Zod strips unknown fields by default. Use `z.strictObject` to reject them or `z.looseObject` to keep them. See the [schema language and limits](packages/zod/docs/schemas.md) for the supported subset and the [external build example](examples/zod-types/README.md) for generating a typed Zod module.
 
 ## Migrating from pure-expr 0.4
 

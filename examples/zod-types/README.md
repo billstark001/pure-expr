@@ -6,7 +6,7 @@ This example runs in the consuming application's build. [generate.mjs](generate.
 
 Run `pnpm run ci` at the workspace root to exercise the example against the packed packages in a temporary project. The check type-checks [`verify.ts`](verify.ts) with the generated module, executes it, and compares a [separate native Zod fixture](../../scripts/fixtures/zod-interop.mjs) with the package validator.
 
-To inspect the generated source directly after `pnpm install`, run the following from the workspace root. Reading the script from stdin lets Node resolve the prototype through the built package's own exports.
+To inspect the generated source directly after `pnpm install`, run the following from the workspace root. Reading the script from stdin lets Node resolve `@pure-expr/zod` through the built package’s own exports.
 
 ```sh
 pnpm --filter @pure-expr/zod... run build
@@ -16,11 +16,11 @@ node --input-type=module < ../../examples/zod-types/generate.mjs
 
 ## Integrate into a build
 
-Copy `generate.mjs` and `verify.ts` into a project that can resolve `@pure-expr/zod`, for example through a workspace dependency. Run these commands there.
+Copy `generate.mjs` and `verify.ts` into the consuming project and run these commands there.
 
 ```sh
 pnpm add zod@^4.6.7
-pnpm add -D astring typescript
+pnpm add -D @pure-expr/zod astring typescript
 node generate.mjs > user.ts
 pnpm exec tsc --ignoreConfig --strict --module nodenext --outDir dist verify.ts
 node dist/verify.js

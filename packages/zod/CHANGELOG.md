@@ -1,6 +1,6 @@
 # @pure-expr/zod Changelog
 
-## Unreleased
+## 0.0.1 - 2026-12-24
 
 ### Added
 
@@ -14,7 +14,7 @@
 - Support inclusive bounds, nonempty strings and arrays, optional and nullable values, literal sets, constrained record keys and tagged unions.
 - Report schema failures with a `SchemaError` code, a definition path and a source location where available. Configure separate limits for source, AST, definitions and documents. Unknown limit names and invalid values throw `RangeError`.
 
-### Changed
+### Changes from the workspace prototype
 
 - Follow Zod 4 object behavior. `z.object` strips unknown fields, `z.strictObject` rejects them and `z.looseObject` preserves them. Use `strictObject` for earlier prototype definitions that depended on strict shapes.
 - Preserve all checks and object operations in order, including `abort` options. Use native refinement truthiness. Put message callbacks in `{ error: ... }`.

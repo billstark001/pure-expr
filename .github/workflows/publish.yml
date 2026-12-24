@@ -5,6 +5,7 @@ on:
     tags:
       - 'pure-expr@*'
       - '@pure-expr/template@*'
+      - '@pure-expr/zod@*'
   workflow_dispatch:
     inputs:
       package:
@@ -14,6 +15,7 @@ on:
         options:
           - pure-expr
           - '@pure-expr/template'
+          - '@pure-expr/zod'
 
 permissions:
   contents: read
@@ -61,6 +63,7 @@ jobs:
           case "$name" in
             pure-expr) dir=packages/pure-expr; environment=npm-core ;;
             @pure-expr/template) dir=packages/template; environment=npm-template ;;
+            @pure-expr/zod) dir=packages/zod; environment=npm-zod ;;
             *) echo "Unknown package" >&2; exit 1 ;;
           esac
           spec=$(node -p "const p = require('./$dir/package.json'); p.name + '@' + p.version")
@@ -133,7 +136,7 @@ jobs:
             const check = require("node:assert/strict")
             check.equal(p.name + "@" + p.version, process.env.GITHUB_REF_NAME)
             check.match(p.version, /^\d+\.\d+\.\d+$/)
-            if (p.name === "@pure-expr/template") {
+            if (p.name === "@pure-expr/template" || p.name === "@pure-expr/zod") {
               const range = p.dependencies["pure-expr"]
               check.match(range, /^\^\d+\.\d+\.\d+$/)
               console.log(range)

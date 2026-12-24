@@ -68,4 +68,4 @@ The string benchmark measures parsing and reading quoted strings and template li
 
 ## Publishing
 
-The release workflow accepts `name@version` tags for `pure-expr` and `@pure-expr/template`. Manual runs preview one of those packages. The Zod prototype participates in local and CI tarball checks. See [Publishing packages to npm](publishing.md) for the supported targets and release order.
+The release workflow accepts `name@version` tags for `pure-expr`, `@pure-expr/template` and `@pure-expr/zod`. Manual runs preview one of those packages. See [Publishing packages to npm](publishing.md) for the supported targets and release order.

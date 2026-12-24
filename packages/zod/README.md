@@ -2,24 +2,15 @@
 
 Compile a restricted Zod expression or a saved JSON definition and reuse it to validate JSON documents. The compiler reads the [pure-expr](https://github.com/billstark001/pure-expr/tree/main/packages/pure-expr) syntax tree and uses its evaluator for static arguments, error messages and refinement expressions. The application owns storage and the lifecycle of its definitions.
 
-## Try the prototype
-
-This workspace prototype depends on `pure-expr@^0.5.1` and `zod@^4.6.7`. The npm release workflow currently covers only `pure-expr` and `@pure-expr/template`. From the workspace root, install dependencies, run the tests, and build the package with its core dependency.
+## Install
 
 ```sh
-pnpm install
-pnpm --filter @pure-expr/zod run test
-pnpm --filter @pure-expr/zod... run build
+pnpm add @pure-expr/zod
 ```
 
-To try the built package directly, run this from the same workspace root.
+The package includes `pure-expr@^0.5.1` and `zod@^4.6.7` as runtime dependencies. It ships ESM, CommonJS and TypeScript declarations.
 
-```sh
-cd packages/zod
-node --input-type=module -e "import { compileSchema } from '@pure-expr/zod'; console.log(compileSchema('z.int()').validate(42))"
-```
-
-In a workspace consumer, import the package by name.
+## Validate a document
 
 ```ts
 import { compileSchema } from '@pure-expr/zod'
