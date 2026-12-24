@@ -1,6 +1,6 @@
 {
   "name": "pure-expr",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "A small ECMAScript expression parser and evaluator.",
   "type": "module",
   "main": "./dist/cjs/index.js",

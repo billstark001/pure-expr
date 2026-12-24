@@ -10,7 +10,33 @@ import {
 import type { CallExpression } from 'estree'
 import * as core from 'pure-expr'
 import { defaultCallPermissionPolicy } from 'pure-expr/call-permission'
-import { collectScanTokens } from 'pure-expr/embedded'
+import {
+  collectScanTokens,
+  isBinaryOperator,
+  isLogicalOperator,
+  isUnaryOperator,
+} from 'pure-expr/embedded'
+
+const locate = core.createLocationResolver('a + b')
+if (
+  !core.isIdentifierName('class') ||
+  core.isBindingIdentifier('class') ||
+  locate(4, 5).start.column !== 4 ||
+  !isBinaryOperator('+') ||
+  !isLogicalOperator('??') ||
+  !isUnaryOperator('typeof') ||
+  core.evaluate('row.toString', { row: {} }, { propertyAccess: core.ownDataPropertyAccess }) !==
+    undefined
+) {
+  throw new Error('Packed core helpers failed')
+}
+
+try {
+  core.parseExpression('a + b', { maxAstNodes: 1 })
+  throw new Error('Expected a parser limit error')
+} catch (error) {
+  if (!(error instanceof core.JSParseLimitError) || error.maximum !== 1) throw error
+}
 
 for (const name of [
   'parseTemplate',

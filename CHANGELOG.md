@@ -4,6 +4,20 @@ This changelog covers `pure-expr`, including text templates through 0.4. The ext
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.5.1 - 2026-12-24
+
+### Added
+
+- Check explicit property names and single binding names with `isIdentifierName` and `isBindingIdentifier`. Map source offsets to ESTree locations with `createLocationResolver`.
+- Check operators against the parser's grammar with `isBinaryOperator`, `isLogicalOperator` and `isUnaryOperator` from `pure-expr/embedded`.
+- Catch parser and scanner budget failures as `JSParseLimitError`, a subclass of `JSParseError` with `label` and `maximum` fields.
+- Use `ownDataPropertyAccess` to read own data properties, ignore inherited values and reject accessors without invoking them.
+
+### Changed
+
+- The deprecated `pure-expr/expr` entrypoints retain their 0.5.0 exports. Import new APIs from `pure-expr` and `pure-expr/embedded`.
+- Classify infix operators once during parsing. Share property checks across direct and compiled reads, assignments and updates.
+
 ## 0.5.0 - 2026-12-23
 
 ### Breaking Changes

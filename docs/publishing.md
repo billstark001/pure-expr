@@ -4,8 +4,8 @@ The [Publish to npm workflow](../.github/workflows/publish.yml) publishes one st
 
 | Package               | Example Git tag             | GitHub environment | Allowed deployment tags |
 | --------------------- | --------------------------- | ------------------ | ----------------------- |
-| `pure-expr`           | `pure-expr@0.5.0`           | `npm-core`         | `pure-expr@*`           |
-| `@pure-expr/template` | `@pure-expr/template@0.1.0` | `npm-template`     | `@pure-expr/template@*` |
+| `pure-expr`           | `pure-expr@0.5.1`           | `npm-core`         | `pure-expr@*`           |
+| `@pure-expr/template` | `@pure-expr/template@0.1.1` | `npm-template`     | `@pure-expr/template@*` |
 
 The [`@pure-expr/zod` prototype](../packages/zod/README.md) participates in `pnpm run ci`, including the temporary tarball installation. The workflow has no manual preview or tag trigger for it. Enabling a release would also require adding the package to the workflow's target selection and manifest checks, and configuring its own environment and trusted publisher.
 
@@ -17,18 +17,20 @@ Complete the [one-time setup](#one-time-setup) for the package before pushing it
 2. To preview, open **Actions → Publish to npm → Run workflow**, select the ref and package, and run it. This runs the workspace checks, packs the package and runs `npm publish --dry-run`. It has no publishing credentials and cannot test OIDC or the live dependency check.
 3. Push only the tag for the package you want to publish. It must match the full name and version in the package manifest. The workflow checks that the tagged commit is reachable from `main`. Creating release notes for an existing tag does not trigger another publish.
 
-For example, release the core package first when the template needs a new core version.
+For example, to release `pure-expr` 0.5.1, push its tag alone.
 
 ```sh
-git tag -a pure-expr@0.5.0 -m 'pure-expr 0.5.0'
-git push origin refs/tags/pure-expr@0.5.0
+git tag -a pure-expr@0.5.1 -m 'pure-expr 0.5.1'
+git push origin refs/tags/pure-expr@0.5.1
 ```
 
-Wait for the workflow to succeed and check `npm view 'pure-expr@^0.5.0' version`. The template imports `pure-expr` at runtime. [pnpm pack](https://pnpm.io/workspaces#publishing-workspace-packages) converts `workspace:^` to a range such as `^0.5.0`. The workflow requires a matching version on npm before publishing the template.
+The template has its own release cycle. When preparing a new template version, check the core dependency on npm first. [pnpm pack](https://pnpm.io/workspaces#publishing-workspace-packages) converts `workspace:^` to a range such as `^0.5.1`. The workflow requires a matching version on npm. After the core workflow succeeds, check `npm view 'pure-expr@^0.5.1' version`.
+
+For example, if the template manifest has advanced to 0.1.1, publish it with a separate tag.
 
 ```sh
-git tag -a '@pure-expr/template@0.1.0' -m '@pure-expr/template 0.1.0'
-git push origin 'refs/tags/@pure-expr/template@0.1.0'
+git tag -a '@pure-expr/template@0.1.1' -m '@pure-expr/template 0.1.1'
+git push origin 'refs/tags/@pure-expr/template@0.1.1'
 ```
 
 Each tag runs the workspace checks on Node.js 24, then packs and previews one tarball. A separate GitHub-hosted job downloads that artifact, verifies its manifest against the tag, checks npm for duplicate versions and runs `npm publish` with public access and the default `latest` dist-tag. Only that job has `id-token: write`. npm generates provenance automatically for this public repository and its public packages.
