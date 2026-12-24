@@ -5,7 +5,6 @@ import type {
 } from '../node-types.js'
 import {
   BINARY_OPERATOR_INFO,
-  getInfixOperatorInfo,
   isAssignmentOperator,
   isBinaryKeywordOperator,
   isBinaryOperator,
@@ -13,6 +12,7 @@ import {
   isUnaryKeywordOperator,
   isUnarySymbolOperator,
   isUpdateOperator,
+  LOGICAL_OPERATOR_INFO,
   PREC,
 } from '../operators.js'
 import {
@@ -50,7 +50,7 @@ import type {
   UnaryExpression,
   UpdateExpression,
 } from './node-types.js'
-import { isIdentifierName, parseStringValue } from './shared.js'
+import { isIdentifierNameToken, parseStringValue } from './shared.js'
 import { buildTemplateAstNode } from './template.js'
 import {
   assertValidLogicalMixing,
@@ -478,40 +478,14 @@ export class JSExpressionParser {
           continue
         }
 
-        // ── Keyword infix operators ────────────────────────────────────
-        if (t.kind === 'identifier' && isBinaryKeywordOperator(t.value)) {
+        // Classify each operator once, before descending into its right operand.
+        if (
+          (t.kind === 'op' && isBinaryOperator(t.value)) ||
+          (t.kind === 'identifier' && isBinaryKeywordOperator(t.value))
+        ) {
           if (t.value === 'in' && this.opts.allowIn === false) break
-          const prec = BINARY_OPERATOR_INFO[t.value].precedence
-          if (prec < minPrec) break
-          this.advance()
-          const right = this.parseNestedExpr(prec + 1, rollbackOnIncomplete)
-          left = {
-            type: 'BinaryExpression',
-            operator: t.value,
-            left,
-            right,
-            start: left.start,
-            end: this.lastEnd(),
-          } satisfies BinaryExpression
-          continue
-        }
-
-        // ── Regular infix operators ───────────────────────────────────
-        if (t.kind === 'op') {
-          if (isAssignmentOperator(t.value)) {
-            if (!this.opts.allowAssignments) {
-              throw new JSParseError(
-                `Assignment operator '${t.value}' is not allowed in read-only expressions`,
-                t,
-                this.src,
-              )
-            }
-            break
-          }
-
-          const info = getInfixOperatorInfo(t.value)
-          if (!info || info.precedence < minPrec) break
-
+          const info = BINARY_OPERATOR_INFO[t.value]
+          if (info.precedence < minPrec) break
           if (
             t.value === '**' &&
             (left.type === 'UnaryExpression' || left.type === 'AwaitExpression') &&
@@ -523,37 +497,44 @@ export class JSExpressionParser {
               this.src,
             )
           }
-
           this.advance()
-          const nextMin = info.associativity === 'right' ? info.precedence : info.precedence + 1
-          const right = this.parseNestedExpr(nextMin, rollbackOnIncomplete)
-
-          // Logical operators get their own node type
-          if (isLogicalOperator(t.value)) {
-            assertValidLogicalMixing(t.value, left, right, t, this.parenthesizedNodes, this.src)
-            left = {
-              type: 'LogicalExpression',
-              operator: t.value,
-              left,
-              right,
-              start: left.start,
-              end: this.lastEnd(),
-            } satisfies LogicalExpression
-          } else if (isBinaryOperator(t.value)) {
-            left = {
-              type: 'BinaryExpression',
-              operator: t.value,
-              left,
-              right,
-              start: left.start,
-              end: this.lastEnd(),
-            } satisfies BinaryExpression
-          } else {
-            break
-          }
+          const right = this.parseNestedExpr(info.rightMin, rollbackOnIncomplete)
+          left = {
+            type: 'BinaryExpression',
+            operator: t.value,
+            left,
+            right,
+            start: left.start,
+            end: this.lastEnd(),
+          } satisfies BinaryExpression
           continue
         }
 
+        if (t.kind !== 'op') break
+        if (isLogicalOperator(t.value)) {
+          const info = LOGICAL_OPERATOR_INFO[t.value]
+          if (info.precedence < minPrec) break
+          this.advance()
+          const right = this.parseNestedExpr(info.rightMin, rollbackOnIncomplete)
+          assertValidLogicalMixing(t.value, left, right, t, this.parenthesizedNodes, this.src)
+          left = {
+            type: 'LogicalExpression',
+            operator: t.value,
+            left,
+            right,
+            start: left.start,
+            end: this.lastEnd(),
+          } satisfies LogicalExpression
+          continue
+        }
+
+        if (isAssignmentOperator(t.value) && !this.opts.allowAssignments) {
+          throw new JSParseError(
+            `Assignment operator '${t.value}' is not allowed in read-only expressions`,
+            t,
+            this.src,
+          )
+        }
         break
       } catch (error) {
         if (rollbackOnIncomplete && error instanceof JSIncompleteParseError) {
@@ -956,7 +937,7 @@ export class JSExpressionParser {
     const token = this.advance()
     const message = `Expected property name after ${operator}`
     if (!token) throw new JSIncompleteParseError(message, undefined, this.src)
-    if (!isIdentifierName(token)) throw new JSParseError(message, token, this.src)
+    if (!isIdentifierNameToken(token)) throw new JSParseError(message, token, this.src)
     return token
   }
 

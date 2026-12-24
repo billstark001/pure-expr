@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
+import { isBinaryOperator, isLogicalOperator, isUnaryOperator } from '../src/embedded.js'
 import {
   compileExpression,
   evaluate,
@@ -16,8 +17,35 @@ import {
 } from '../src/operators.js'
 
 describe('operator registry contracts', () => {
+  test('embedded guards check unknown values without coercing them to property keys', () => {
+    const object = {
+      [Symbol.toPrimitive]() {
+        throw new Error('unexpected coercion')
+      },
+    }
+    for (const value of [
+      object,
+      Symbol('op'),
+      null,
+      true,
+      0,
+      'constructor',
+      '__proto__',
+      'delete',
+      '+=',
+    ]) {
+      expect(isBinaryOperator(value)).toBe(false)
+      expect(isLogicalOperator(value)).toBe(false)
+      expect(isUnaryOperator(value)).toBe(false)
+    }
+    expect(isBinaryOperator('&&')).toBe(false)
+    expect(isLogicalOperator('|')).toBe(false)
+    expect(isUnaryOperator('++')).toBe(false)
+  })
+
   test('parses every registered binary operator', () => {
     for (const operator of Object.keys(BINARY_OPERATOR_INFO)) {
+      expect(isBinaryOperator(operator)).toBe(true)
       expect(parseExpression(`left ${operator} right`, { allowIn: true })).toMatchObject({
         type: 'BinaryExpression',
         operator,
@@ -27,6 +55,7 @@ describe('operator registry contracts', () => {
 
   test('parses every registered logical operator', () => {
     for (const operator of Object.keys(LOGICAL_OPERATOR_INFO)) {
+      expect(isLogicalOperator(operator)).toBe(true)
       expect(parseExpression(`left ${operator} right`)).toMatchObject({
         type: 'LogicalExpression',
         operator,
@@ -36,6 +65,7 @@ describe('operator registry contracts', () => {
 
   test('parses every registered unary operator', () => {
     for (const operator of Object.keys(UNARY_OPERATOR_INFO)) {
+      expect(isUnaryOperator(operator)).toBe(true)
       expect(parseExpression(`${operator} value`)).toMatchObject({
         type: 'UnaryExpression',
         operator,

@@ -52,7 +52,18 @@ The AST uses standard ESTree nodes wherever the supported syntax has one, includ
 
 Pass `locations: true` to add standard ESTree `loc` fields, or pass `locations: { startLine, startColumn, source }` to place an expression inside a larger source file. ESTree lines are one-based and columns are zero-based. The package does not accept or emit the previous lowercase custom AST format.
 
+Use `createLocationResolver(source, options?)` to convert UTF-16 offset ranges from tokens or diagnostics into the same ESTree locations. The optional source origin takes the same fields as `locations`. Reuse the returned function for each range in that source.
+
+```ts
+import { createLocationResolver } from 'pure-expr'
+
+const locate = createLocationResolver('count +\n value')
+locate(9, 14) // { start: { line: 2, column: 1 }, end: { line: 2, column: 6 } }
+```
+
 For custom pipelines, you can use `JSLexer`, `JSExpressionParser`, `JSEvaluator`, and the exported AST node types directly.
+
+When inspecting an operator from external ESTree, import `isBinaryOperator`, `isLogicalOperator` or `isUnaryOperator` from `pure-expr/embedded`. Each guard accepts an unknown value and narrows it to the corresponding expression node's operator type. They check the grammar independently of parser options and evaluation permissions. For instance, `isBinaryOperator('in')` returns `true` even when an application disables `allowIn`.
 
 ## Host-Language Scanning
 
@@ -98,6 +109,8 @@ Scanner-only options are:
 
 ## Binding Patterns and Iteration Clauses
 
+Use `isIdentifierName(name)` to check an unquoted property name against the default lexer. It accepts ASCII letters, `_` and `$`, plus digits after the first character. Use `isBindingIdentifier(name)` for a single binding name. It also excludes reserved words, literal keywords, `undefined` and `arguments`. For example, `class` works in `row.class` but cannot bind an arrow parameter. Both checks examine the whole string without trimming whitespace or parsing a pattern. They check syntax only. The evaluator applies separate access policies.
+
 Binding patterns use the same identifiers, destructuring grammar, default-value expression parser, locations, and resource budgets as arrow parameters:
 
 ```ts
@@ -134,6 +147,8 @@ const clause = parseIterationClause('[item, index] of entries.filter(active)')
 AST budgets apply to the public parser, scanner, and binding-pattern entry points. The root counts as one node at depth one. Keys, properties, spread elements, and template elements each count as nodes. Parentheses that only group an expression add no AST depth. For rollback scans, the budgets on the tree apply to the retained prefix.
 
 The implementation also guards its call stack. Recursive syntax and nested template lexing have a limit of 256 levels, and the AST may be at most 1,024 nodes deep. Configured budgets can impose lower limits.
+
+Parser and scanner budget failures throw `JSParseLimitError`, a subclass of `JSParseError`. Use `instanceof JSParseLimitError` to distinguish them from syntax errors. The `label` identifies the limit, such as `"AST depth"`, and `maximum` gives its numeric value. The lexer reports its separate template nesting guard as `JSLexError`.
 
 Evaluation-specific options are covered in [Evaluation and safety](evaluation-and-safety.md).
 

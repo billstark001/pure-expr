@@ -1,3 +1,4 @@
+import { isBinaryKeywordOperator, isUnaryKeywordOperator } from '../operators.js'
 import {
   CC_BACKSLASH,
   CC_BACKTICK,
@@ -33,6 +34,30 @@ import {
 } from './types.js'
 
 const EMPTY_RULES: readonly JSLexerRule[] = []
+
+// Both callers have checked the first character with isIdentifierStartCode.
+function identifierEnd(source: string, start: number): number {
+  let end = start + 1
+  while (end < source.length && isIdentifierPartCode(source.charCodeAt(end))) end++
+  return end
+}
+
+/** Whether the default lexer accepts the entire spelling as an IdentifierName. */
+export function isIdentifierName(name: string): boolean {
+  return (
+    typeof name === 'string' &&
+    isIdentifierStartCode(name.charCodeAt(0)) &&
+    identifierEnd(name, 0) === name.length
+  )
+}
+
+/** Classify a name after checking its identifier characters. */
+export function identifierKind(name: string): JSTokenKind {
+  if (name === 'true' || name === 'false') return 'boolean'
+  if (name === 'null') return 'null'
+  if (name === 'undefined') return 'undefined'
+  return 'identifier'
+}
 
 function literalSlice(source: string, start: number, end: number): string {
   const text = source.slice(start, end)
@@ -188,18 +213,10 @@ export class JSLexer {
   }
 
   private lexIdent(): JSToken {
-    const start = this.pos++
-    while (this.pos < this.src.length && isIdentifierPartCode(this.src.charCodeAt(this.pos))) {
-      this.pos++
-    }
-
+    const start = this.pos
+    this.pos = identifierEnd(this.src, start)
     const value = this.src.slice(start, this.pos)
-    if (value === 'true' || value === 'false') {
-      return this.makeToken('boolean', value, start, this.pos)
-    }
-    if (value === 'null') return this.makeToken('null', value, start, this.pos)
-    if (value === 'undefined') return this.makeToken('undefined', value, start, this.pos)
-    return this.makeToken('identifier', value, start, this.pos)
+    return this.makeToken(identifierKind(value), value, start, this.pos)
   }
 
   private lexRegex(): JSToken {
@@ -365,10 +382,6 @@ export function canEndExpression(tokens: readonly JSToken[]): boolean {
 
 function isRegexContextKeyword(value: string): boolean {
   switch (value) {
-    case 'typeof':
-    case 'void':
-    case 'instanceof':
-    case 'in':
     case 'return':
     case 'throw':
     case 'case':
@@ -378,6 +391,6 @@ function isRegexContextKeyword(value: string): boolean {
     case 'await':
       return true
     default:
-      return false
+      return isBinaryKeywordOperator(value) || isUnaryKeywordOperator(value)
   }
 }

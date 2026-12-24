@@ -4,9 +4,14 @@ import {
   allowAllCalls,
   compile,
   compileExpression,
+  createLocationResolver,
   defaultCallPermissionPolicy,
+  isBindingIdentifier,
+  isIdentifierName,
   JSEvaluator,
+  JSExpressionParser,
   JSLexer,
+  parseBindingPattern,
   parseExpression,
   tokenizeExpression,
 } from '../src/index.js'
@@ -14,6 +19,52 @@ import {
 // #region Public API coverage
 
 describe('public API', () => {
+  test('identifier predicates match the default lexer and binding grammar', () => {
+    for (const name of ['x', '$total', '_', 'a_3$', 'of', 'constructor']) {
+      expect(isIdentifierName(name)).toBe(true)
+      expect(isBindingIdentifier(name)).toBe(true)
+      expect(parseBindingPattern(name)).toMatchObject({ type: 'Identifier', name })
+    }
+    for (const name of ['class', 'true', 'false', 'null', 'undefined', 'in', 'arguments']) {
+      expect(isIdentifierName(name)).toBe(true)
+      expect(isBindingIdentifier(name)).toBe(false)
+      expect(parseExpression('o.' + name)).toMatchObject({ property: { type: 'Identifier', name } })
+      expect(() => parseBindingPattern(name)).toThrow()
+    }
+    for (const name of ['', ' ', '2x', 'a-b', 'x.y', 'x ', ' x', 'x\n', '名字', '[x]']) {
+      expect(isIdentifierName(name)).toBe(false)
+      expect(isBindingIdentifier(name)).toBe(false)
+    }
+  })
+
+  test('binding tokens from a custom lexer still use the parser’s reserved names', () => {
+    const parse = (value: string) =>
+      new JSExpressionParser([
+        { kind: 'identifier', value, start: 0, end: value.length },
+      ]).parseBindingPattern()
+    expect(isBindingIdentifier('名字')).toBe(false)
+    expect(parse('名字')).toEqual({ type: 'Identifier', name: '名字' })
+    expect(() => parse('arguments')).toThrow('not allowed in binding patterns')
+    expect(() => parse('class')).toThrow('not allowed in binding patterns')
+  })
+
+  test('location resolvers use parser offsets and source origins across all line endings', () => {
+    const source = '"😊" +\r\n b +\u2028 c +\r d +\n e +\u2029 f'
+    const origin = { startLine: 3, startColumn: 5, source: 'expr.js' }
+    const resolve = createLocationResolver(source, origin)
+    expect(resolve(0, source.length)).toEqual(parseExpression(source, { locations: origin }).loc)
+    expect(resolve(0, 4)).toEqual({
+      start: { line: 3, column: 5 },
+      end: { line: 3, column: 9 },
+      source: 'expr.js',
+    })
+    const end = source.indexOf('f')
+    expect(resolve(end, end + 1).start).toEqual({ line: 8, column: 1 })
+    expect(createLocationResolver(source)(0, source.length)).toEqual(
+      parseExpression(source, { locations: true }).loc,
+    )
+  })
+
   test('tokenizeExpression exposes lexer output', () => {
     expect(tokenizeExpression('count + 1').map((token) => token.value)).toEqual(['count', '+', '1'])
   })

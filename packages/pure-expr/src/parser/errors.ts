@@ -61,6 +61,17 @@ export class JSParseError extends Error {
   }
 }
 
+/** A source, syntax or AST budget was exceeded while parsing or scanning. */
+export class JSParseLimitError extends JSParseError {
+  constructor(
+    public readonly label: string,
+    public readonly maximum: number,
+  ) {
+    super(`Expression exceeds maximum ${label} (${maximum})`)
+    this.name = 'JSParseLimitError'
+  }
+}
+
 /** Parse failure caused solely by the source ending before the current construct is complete. */
 export class JSIncompleteParseError extends JSParseError {
   constructor(message: string, token?: JSToken, src = '') {

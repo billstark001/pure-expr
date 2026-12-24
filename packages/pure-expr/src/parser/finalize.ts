@@ -50,7 +50,8 @@ function isInternalNode(value: unknown): value is ExpressionNode | BindingPatter
   )
 }
 
-function createLocationResolver(source: string, options: true | JSLocationOptions) {
+/** Convert UTF-16 offset ranges in this source to the same locations used by the parser. */
+export function createLocationResolver(source: string, options: true | JSLocationOptions = true) {
   const startLine = options === true ? 1 : (options.startLine ?? 1)
   const startColumn = options === true ? 0 : (options.startColumn ?? 0)
   const sourceName = options === true ? undefined : options.source

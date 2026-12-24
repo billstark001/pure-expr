@@ -5,6 +5,7 @@ import {
   JSExpressionParser,
   JSLexError,
   JSParseError,
+  JSParseLimitError,
   type JSParserOptions,
   parseBindingPattern,
   parseExpression,
@@ -19,6 +20,24 @@ function parser(source: string, options: JSParserOptions) {
 }
 
 describe('syntax budgets', () => {
+  test('distinguishes limit failures from invalid syntax without matching messages', () => {
+    const options = { maxSourceLength: 1 }
+    for (const run of [
+      () => tokenizeExpression('xy', options),
+      () => parseExpression('xy', options),
+      () => parseBindingPattern('xy', options),
+      () => scanExpression('xy', options),
+      () => scanBindingPattern('xy', options),
+    ]) {
+      expect(run).toThrow(JSParseError)
+      expect(run).toThrow(JSParseLimitError)
+      expect(run).toThrow(expect.objectContaining({ label: 'source length', maximum: 1 }))
+    }
+    expect(() => parseExpression('a.b', { maxAstDepth: 1 })).toThrow(JSParseLimitError)
+    expect(() => parseExpression('x + * y')).toThrow(JSParseError)
+    expect(() => parseExpression('x + * y')).not.toThrow(JSParseLimitError)
+  })
+
   test.each([
     ['({ x: 1 })', 4, 3],
     ['({ x })', 4, 3],

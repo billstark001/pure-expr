@@ -39,6 +39,7 @@ export {
 } from './evaluator/types.js'
 export {
   cookTemplate,
+  isIdentifierName,
   JSLexError,
   JSLexer,
   type JSLexerOptions,
@@ -87,8 +88,11 @@ export {
   JSIncompleteParseError,
   type JSLocationOptions,
   JSParseError,
+  JSParseLimitError,
   type JSParserOptions,
 } from './parser/errors.js'
+export { createLocationResolver } from './parser/finalize.js'
+export { isBindingIdentifier } from './parser/grammar.js'
 export {
   type JSBindingPrefixResult,
   JSExpressionParser,

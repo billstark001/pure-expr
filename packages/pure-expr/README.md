@@ -14,7 +14,9 @@ The package ships ESM and CommonJS entrypoints and targets modern runtimes.
 
 - `pure-expr` exports the expression APIs, lexer, parser, evaluator, and AST types.
 - `pure-expr/call-permission` exports `defaultCallPermissionPolicy`, also available from the root.
-- `pure-expr/embedded` provides token scanning and parser checks for expressions embedded in a larger source string.
+- `pure-expr/embedded` provides token scanning, parser checks and operator type guards for embedded expressions.
+
+The deprecated `pure-expr/expr`, `pure-expr/expr/call-permission` and `pure-expr/expr/embedded` paths keep their 0.5.0 exports and emit a warning when loaded. Remove `/expr` from each import path to use the current APIs.
 
 ## Basic Usage
 

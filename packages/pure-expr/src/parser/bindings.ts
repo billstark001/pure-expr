@@ -1,7 +1,7 @@
 import type { JSToken, JSTokenKind } from '../lexer/types.js'
 import type { ParseBudget } from './budget.js'
 import { JSIncompleteParseError, JSParseError, type JSParserOptions } from './errors.js'
-import { FORBIDDEN_ARROW_BINDING_IDENTIFIERS } from './grammar.js'
+import { isReservedBindingName } from './grammar.js'
 import type {
   ArrayPattern,
   ArrowFunctionExpression,
@@ -325,7 +325,7 @@ function bindingIdentifierFromToken(delegate: ParserBindingDelegate, token: JSTo
   if (token.kind !== 'identifier') {
     throw new JSParseError('Expected parameter name', token, delegate.src)
   }
-  if (FORBIDDEN_ARROW_BINDING_IDENTIFIERS.has(token.value)) {
+  if (isReservedBindingName(token.value)) {
     throw new JSParseError(
       `'${token.value}' is not allowed in binding patterns`,
       token,

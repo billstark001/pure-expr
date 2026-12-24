@@ -1,7 +1,8 @@
 import { isIdentifierStartCode } from '../lexer/char-codes.js'
 import { canEndExpression, JSLexer } from '../lexer/lexer.js'
 import { JSLexError, type JSToken } from '../lexer/types.js'
-import { JSParseError, type JSParserOptions } from './errors.js'
+import { checkLimit } from './budget.js'
+import type { JSParserOptions } from './errors.js'
 import { JSExpressionParser } from './parser.js'
 import { canIndexSource, scanDocument } from './scan-cache.js'
 
@@ -180,11 +181,8 @@ export function collectScanTokens(
       }
     }
 
-    if (options.maxSourceLength !== undefined && token.end - start > options.maxSourceLength) {
-      throw new JSParseError(
-        `Expression exceeds maximum source length (${options.maxSourceLength})`,
-      )
-    }
+    const maxLength = options.maxSourceLength
+    if (maxLength !== undefined) checkLimit('source length', token.end - start, maxLength)
 
     tokens.push(token)
     updateDelimiters(token, delimiters)

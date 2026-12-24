@@ -29,6 +29,8 @@ Oxlint sorts named imports within braces. Oxfmt sorts import statements and pres
 
 ## Package Boundaries
 
+Add core APIs to the relevant public entrypoint. Keep the deprecated re-exports in `packages/pure-expr/src/compat` at their 0.5.0 surface, including types. The [packed compatibility test](../scripts/fixtures/deprecated.mjs) checks the runtime export lists, shared references and deprecation warnings in ESM and CommonJS.
+
 Keep the expression engine independent of both extensions. The template renderer imports the core API from `pure-expr` and uses `pure-expr/embedded` to scan placeholder boundaries, reuse tokens, and enforce the same parser limits as standalone expressions.
 
 The [Zod package](../packages/zod/README.md) uses the public `parseExpression` API. It translates a subset of the AST into a JSON definition and builds a validator from it. Keep Zod and all schema-specific rules inside `packages/zod`. Run `pnpm --filter @pure-expr/zod... run build` to build it with its core dependency.

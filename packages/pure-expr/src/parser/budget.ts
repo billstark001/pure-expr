@@ -6,12 +6,10 @@ import type {
   Property,
   TemplateElement,
 } from '../node-types.js'
-import { JSParseError, type JSParserOptions } from './errors.js'
+import { JSParseLimitError, type JSParserOptions } from './errors.js'
 
 export function checkLimit(label: string, size: number, max: number | undefined): void {
-  if (max !== undefined && size > max) {
-    throw new JSParseError(`Expression exceeds maximum ${label} (${max})`)
-  }
+  if (max !== undefined && size > max) throw new JSParseLimitError(label, max)
 }
 
 export function validateSourceLength(

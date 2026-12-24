@@ -10,7 +10,7 @@ export function parseStringValue(token: JSToken, src: string): string {
   return value
 }
 
-export function isIdentifierName(token: JSToken): boolean {
+export function isIdentifierNameToken(token: JSToken): boolean {
   return (
     token.kind === 'identifier' ||
     token.kind === 'boolean' ||
@@ -37,7 +37,7 @@ export function propertyKeyFromToken(token: JSToken, src: string): ExpressionNod
     const value = BigInt(rawValue)
     return { type: 'Literal', value, bigint: value.toString(), raw: token.value, ...offsets }
   }
-  if (!isIdentifierName(token)) {
+  if (!isIdentifierNameToken(token)) {
     throw new JSParseError('Expected a property name', token, src)
   }
   return { type: 'Identifier', name: token.value, ...offsets }
