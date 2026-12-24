@@ -44,13 +44,12 @@ import {
   applyUnaryOperator,
   applyUpdateOperator,
   assertMemberWriteAllowed,
-  assertPropertyAllowed,
-  assertWritableMemberReference,
   assignIdentifier,
   compileDirectLocalIdentifier,
   copyDataProperties,
   evaluateLogicalOperator,
   isAssignmentShortCircuited,
+  readMemberForWrite,
   readProperty,
   resolveDirectLocalIdentifier,
   resolveIdentifier,
@@ -307,7 +306,7 @@ function evalAssignment(node: AssignmentExpression, state: EvalState): unknown {
 
   assertMemberWriteAllowed(node.left, state)
   const { target, key } = evalMemberReference(node.left, state)
-  const current = node.operator === '=' ? undefined : readProperty(target, key, node.left, state)
+  const current = readMemberForWrite(node.left, target, key, node.operator, state)
   if (isAssignmentShortCircuited(node.operator, current)) return current
   const right = evalNode(node.right, state)
   const value = applyAssignmentOperator(node.operator, current, right)
@@ -323,7 +322,8 @@ function evalUpdate(node: UpdateExpression, state: EvalState): number | bigint {
 
   assertMemberWriteAllowed(node.argument, state)
   const { target, key } = evalMemberReference(node.argument, state)
-  const change = applyUpdateOperator(node, readProperty(target, key, node.argument, state))
+  const current = readMemberForWrite(node.argument, target, key, node.operator, state)
+  const change = applyUpdateOperator(node, current)
   writeProperty(target, key, change.updated, node.argument)
   return change.result
 }
@@ -350,8 +350,6 @@ function evalMemberReference(
 ): { readonly target: unknown; readonly key: string | symbol } {
   const target = evalNode(node.object, state)
   const key = memberKey(node, state)
-  assertWritableMemberReference(node, target)
-  assertPropertyAllowed(key, node)
   return { target, key }
 }
 

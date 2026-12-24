@@ -39,6 +39,21 @@ evaluate(
 
 Parser switches and AST budgets are listed in [Expressions](expressions.md#parser-options).
 
+## Reading data properties
+
+With `propertyAccess: ownDataPropertyAccess`, an absent or inherited property yields `undefined`. An own accessor raises `JSEvalError` without invoking a getter. Direct access to blocked keys still fails. This lets an expression supply its own fallback for missing fields.
+
+```ts
+import { evaluate, ownDataPropertyAccess } from 'pure-expr'
+
+const options = { propertyAccess: ownDataPropertyAccess, allowCalls: false }
+evaluate('row.label ?? "Untitled"', { row: {} }, options) // 'Untitled'
+```
+
+`ownPropertyAccess` instead throws for absent or inherited keys and can invoke an own getter. The default policy follows JavaScript property lookup, including inherited values. Property policies cover member reads and object copying.
+
+If you enable member writes, compound assignments and updates use the read policy for the previous value. A plain assignment such as `row.label = value` skips that read and can invoke a setter. Supply plain data for root bindings, since identifier lookup, proxy traps, iterators and implicit conversions can run independently of these policies.
+
 ## Context Isolation
 
 `contextPolicy` is applied afresh on every evaluation:

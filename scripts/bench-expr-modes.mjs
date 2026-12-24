@@ -4,6 +4,7 @@ import {
   allowAllCalls,
   compile,
   evaluate,
+  ownDataPropertyAccess,
   ownPropertyAccess,
   parseExpression,
 } from '../packages/pure-expr/dist/esm/index.js'
@@ -51,8 +52,11 @@ const EXPR_CASES = [
       )
     },
   },
-  {
-    name: 'own-property-policy',
+  ...[
+    { name: 'own-property-policy', propertyAccess: ownPropertyAccess },
+    { name: 'own-data-property-policy', propertyAccess: ownDataPropertyAccess },
+  ].map(({ name, propertyAccess }) => ({
+    name,
     expression: 'user.profile.primary.value + user.profile.secondary.value + account.plan.seats',
     context: {
       user: { profile: { primary: { value: 41 }, secondary: { value: 9 } } },
@@ -60,7 +64,7 @@ const EXPR_CASES = [
     },
     evalOptions: {
       isCallableAllowed: allowAllCalls,
-      propertyAccess: ownPropertyAccess,
+      propertyAccess,
     },
     iterations: 100_000,
     expected: 60,
@@ -71,7 +75,7 @@ const EXPR_CASES = [
         context.account.plan.seats
       )
     },
-  },
+  })),
   {
     name: 'optional-chain-heavy',
     expression:

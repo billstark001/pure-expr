@@ -7,7 +7,11 @@ import type {
   UnaryExpression,
   UpdateExpression,
 } from '../node-types.js'
-import { isLogicalAssignmentOperator, type SupportedAssignmentOperator } from '../operators.js'
+import {
+  isLogicalAssignmentOperator,
+  type SupportedAssignmentOperator,
+  type SupportedUpdateOperator,
+} from '../operators.js'
 import {
   assignScopeBinding,
   getObjectLiteralMode,
@@ -223,7 +227,7 @@ export function toPropertyKey(value: unknown): string | symbol {
   return Reflect.ownKeys({ [value as unknown as PropertyKey]: true })[0]
 }
 
-export function assertPropertyAllowed(
+function assertPropertyAllowed(
   key: string | symbol,
   node: AstNode,
   kind: 'property' | 'method' = 'property',
@@ -249,6 +253,21 @@ export const ownPropertyAccess: PropertyAccessPolicy = ({ target, key, kind, nod
   return (boxed as Record<string | symbol, unknown>)[key]
 }
 
+/** Read own data properties and treat absent or inherited keys as undefined. */
+export const ownDataPropertyAccess: PropertyAccessPolicy = ({ target, key, kind, node }) => {
+  assertPropertyAllowed(key, node, kind)
+  return readOwnDataProperty(target, key, node)
+}
+
+function readOwnDataProperty(target: unknown, key: string | symbol, node: AstNode): unknown {
+  const descriptor = Object.getOwnPropertyDescriptor(Object(target), key)
+  if (!descriptor) return undefined
+  if (!Object.prototype.hasOwnProperty.call(descriptor, 'value')) {
+    throw new JSEvalError(`Access to accessor property '${String(key)}' is not permitted`, node)
+  }
+  return descriptor.value
+}
+
 export function readProperty(
   target: unknown,
   key: string | symbol,
@@ -266,11 +285,14 @@ function accessProperty(
   node: AstNode,
   state: EvalState,
   kind: 'property' | 'method',
+  legacySpread = false,
 ): unknown {
   const policy = state.opts.propertyAccess
-  return policy
-    ? policy({ target, key, kind, node })
-    : (Object(target) as Record<string | symbol, unknown>)[key]
+  if (!policy) return (Object(target) as Record<string | symbol, unknown>)[key]
+  // Only legacy spread reaches this point without a blocked-key check.
+  if (policy === ownDataPropertyAccess && !legacySpread)
+    return readOwnDataProperty(target, key, node)
+  return policy({ target, key, kind, node })
 }
 
 // Object rest supplies its excluded keys. Only literal spread supports the
@@ -302,7 +324,7 @@ export function copyDataProperties(
     consumeStep(state, node)
     if (excluded?.has(key)) continue
     if (!legacy && typeof key === 'string' && BLOCKED_PROPS.has(key)) continue
-    const value = accessProperty(boxed, key, node, state, 'property')
+    const value = accessProperty(boxed, key, node, state, 'property', legacy)
     if (legacy) target[key] = value
     else
       Object.defineProperty(target, key, {
@@ -314,10 +336,15 @@ export function copyDataProperties(
   }
 }
 
-export function assertWritableMemberReference(
+// Validate before evaluating the right operand, even for a plain assignment
+// that never reads the previous value or invokes the property access policy.
+export function readMemberForWrite(
   node: MemberExpression,
   target: unknown,
-): asserts target is NonNullable<unknown> {
+  key: string | symbol,
+  operator: SupportedAssignmentOperator | SupportedUpdateOperator,
+  state: EvalState,
+): unknown {
   if (node.optional) throw new JSEvalError('Optional chains are not valid write targets', node)
   if (target == null) {
     throw new JSEvalError(
@@ -325,6 +352,8 @@ export function assertWritableMemberReference(
       node,
     )
   }
+  assertPropertyAllowed(key, node)
+  return operator === '=' ? undefined : accessProperty(target, key, node, state, 'property')
 }
 
 export function assertMemberWriteAllowed(node: MemberExpression, state: EvalState): void {

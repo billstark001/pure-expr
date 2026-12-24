@@ -28,12 +28,11 @@ import {
   applyUnaryOperator,
   applyUpdateOperator,
   assertMemberWriteAllowed,
-  assertPropertyAllowed,
-  assertWritableMemberReference,
   assignIdentifier,
   copyDataProperties,
   evaluateLogicalOperator,
   isAssignmentShortCircuited,
+  readMemberForWrite,
   readProperty,
   resolveIdentifier,
   toPropertyKey,
@@ -139,10 +138,7 @@ export function createCompileRuntime(options: CompileRuntimeOptions): CompileRun
             assertMemberWriteAllowed(member, state)
             const target = object(state)
             const propertyKey = key(state)
-            assertWritableMemberReference(member, target)
-            assertPropertyAllowed(propertyKey, member)
-            const current =
-              node.operator === '=' ? undefined : readProperty(target, propertyKey, member, state)
+            const current = readMemberForWrite(member, target, propertyKey, node.operator, state)
             if (isAssignmentShortCircuited(node.operator, current)) return current
             const rightValue = right(state)
             const value = applyAssignmentOperator(node.operator, current, rightValue)
@@ -167,12 +163,8 @@ export function createCompileRuntime(options: CompileRuntimeOptions): CompileRun
             assertMemberWriteAllowed(member, state)
             const target = object(state)
             const propertyKey = key(state)
-            assertWritableMemberReference(member, target)
-            assertPropertyAllowed(propertyKey, member)
-            const change = applyUpdateOperator(
-              node,
-              readProperty(target, propertyKey, member, state),
-            )
+            const current = readMemberForWrite(member, target, propertyKey, node.operator, state)
+            const change = applyUpdateOperator(node, current)
             writeProperty(target, propertyKey, change.updated, member)
             return change.result
           })

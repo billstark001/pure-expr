@@ -10,7 +10,11 @@ import { type JSScanOptions, type JSScanStopReason, scanPrefix } from './parser/
 
 export { defaultCallPermissionPolicy } from './call-permission.js'
 export { createBindingStore, createEvaluationEnvironment } from './evaluator/context.js'
-export { inheritedPropertyAccess, ownPropertyAccess } from './evaluator/operations.js'
+export {
+  inheritedPropertyAccess,
+  ownDataPropertyAccess,
+  ownPropertyAccess,
+} from './evaluator/operations.js'
 export type { EvalOptions } from './evaluator/options.js'
 export { JSEvaluator } from './evaluator/runner.js'
 export {
