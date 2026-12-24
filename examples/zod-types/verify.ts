@@ -14,3 +14,8 @@ if (
 ) {
   throw new Error('Expected a closed enum and a strict object')
 }
+
+const empty = UserSchema.safeParse({ name: '' })
+if (empty.success || empty.error.issues[0].message !== 'Minimum length 1') {
+  throw new Error('Expected a generated minimum length message')
+}

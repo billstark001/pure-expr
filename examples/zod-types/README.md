@@ -26,10 +26,10 @@ pnpm exec tsc --strict --module nodenext --outDir dist verify.ts
 node dist/verify.js
 ```
 
-`UserInput` allows an omitted role. After validation, `User` always has a role of `"editor"` or `"viewer"`. The emitted `z.strictObject` rejects unknown keys. The generated module imports only `zod`. Use `import type { User, UserInput } from './user.js'` if a consumer only needs types.
+The build resolves `Profile` and `ROLES` from the compilation scope, inlines the fields and enum values, and prints a message callback. The emitted module needs no scope. `UserInput` allows an omitted role. After validation, `User` always has a role of `"editor"` or `"viewer"`. The emitted `z.strictObject` rejects unknown keys. The generated module imports only `zod`. Use `import type { User, UserInput } from './user.js'` if a consumer only needs types.
 
 Regenerate the module before type-checking when the schema changes. If a schema is only known at runtime, use the [validation API](../../packages/zod/docs/schemas.md) and treat the parsed value as `unknown` until the application narrows it. For schemas already written as native TypeScript declarations, Zod's `z.input` and `z.output` work directly.
 
 The example emits a Zod declaration and inferred aliases. A build that needs standalone structural types or Markdown with named references and field comments needs a separate type or documentation generator.
 
-Keep module names and exported identifiers under application control. Only print the tree from `toESTree()`. The generated schema uses native Zod validation. For the additional JSON checks and input budgets, validate incoming documents with the original compiled schema.
+Keep module names and exported identifiers under application control. Only print the tree from `toESTree()`. Printed callbacks run as ordinary JavaScript in the native Zod validator. Use the original compiled schema to enforce the JSON checks, document limits and [callback policy](../../packages/zod/docs/schemas.md#custom-errors-and-refinements).
